@@ -469,6 +469,21 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
             '<p class="gb-count" hidden></p><ul class="gb-list"></ul>'
             "</div></div></section>"
         )
+        guest = (
+            '<section class="vote band" id="vote" hidden><div class="in"><h2>투표</h2>'
+            '<div class="vote-box">'
+            '<p class="ballot-lead"></p>'
+            '<div class="ballot">'
+            '<div class="ballot-grid"></div>'
+            '<div class="ballot-act"><button class="cta ballot-send" type="button">투표하기</button>'
+            '<button class="ballot-all" type="button"></button></div>'
+            '<p class="ballot-msg" role="status" hidden></p>'
+            "</div>"
+            '<div class="ballot-done" hidden><p class="ballot-thanks">투표했습니다. 고맙습니다.</p>'
+            '<div class="ballot-grid ballot-picked"></div>'
+            '<button class="ballot-all ballot-edit" type="button">다시 고르기</button></div>'
+            "</div></div></section>"
+        ) + guest
     elif guestbook:
         guest = (
             '<section class="guest band" id="guestbook"><div class="in"><h2>방명록</h2>'
@@ -481,6 +496,8 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
         for i, t, on in (("greetings", "인사말", g_html), ("foreword", "작품 소개", foreword), ("hall", "전시실", True), ("guestbook", "방명록", guest))
         if on
     )
+    if api:
+        nav = nav.replace('<a href="#guestbook">', '<a href="#vote" hidden>투표</a><a href="#guestbook">')
     credits = "".join(f"<li>{E(a)}</li>" for a in authors)
     past = "".join(f'<a href="../{E(s)}/">{E(t)}</a>' for s, t in others)
 
@@ -546,7 +563,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
     <div class="floor" aria-hidden="true"></div>
     <div class="hud">
       <p class="hud-now"><b class="hud-count">01</b><span> / {len(works):02d}</span><em class="hud-title"></em></p>
-      <button class="hud-vote" type="button" data-open-index hidden></button>
+      <button class="hud-vote" type="button" hidden></button>
       <div class="hud-rail" aria-hidden="true"><i></i></div>
       <div class="hud-btns"><button type="button" data-step="-1" aria-label="이전 작품">←</button><button type="button" data-step="1" aria-label="다음 작품">→</button></div>
     </div>

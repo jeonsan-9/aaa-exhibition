@@ -148,52 +148,105 @@
   const post = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ex: EX, ...body }) });
 
   if (API && app.dataset.embed === 'on') {
+    /* 관람 중에는 ☆ 찜만 해 두고(이 기기에만 저장), 전시 끝에서 그중 몇 점을 골라 한 번에 투표한다. */
     const bar = $('.vote-bar'), btn = $('.vote-btn'), note = $('.vote-note'), hudVote = $('.hud-vote');
+    const sec = $('#vote'), ballot = $('.ballot'), bGrid = $('.ballot-grid'), bLead = $('.ballot-lead'), bSend = $('.ballot-send'), bMsg = $('.ballot-msg'), bAll = $('.ballot-all'), bDone = $('.ballot-done');
+    const byId = new Map(works.map((w, i) => [w.id, i]));
+    const KEY = 'aaa-fav-' + EX;
     let voter = '';
     try { voter = localStorage.getItem('aaa-voter') || ''; } catch (_) { /* 저장이 막힌 브라우저 */ }
     if (!/^[0-9a-f]{32}$/.test(voter)) {
       voter = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
       try { localStorage.setItem('aaa-voter', voter); } catch (_) { /* 이번 방문 동안만 기억 */ }
     }
-    let picks = new Set(), max = 3, closed = false, busy = false, error = '', on = false;
+    let favs = new Set();
+    try { favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter((id) => byId.has(id))); } catch (_) { /* 비어 있는 것으로 */ }
+    const saveFavs = () => { try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch (_) { /* 무시 */ } };
+    let voted = new Set(), chosen = new Set(), max = 3, closed = false, on = false, editing = true, showAll = false, busy = false;
 
     markVoted = () => {
       if (!on) return;
-      pieces.forEach((p) => p.classList.toggle('voted', picks.has(works[Number(p.dataset.i)].id)));
-      $$('button[data-id]', grid).forEach((b) => b.classList.toggle('voted', picks.has(b.dataset.id)));
-      hudVote.textContent = closed ? '투표 마감' : `내 투표 ${picks.size} / ${max}`;
+      pieces.forEach((p) => {
+        const id = works[Number(p.dataset.i)].id;
+        p.classList.toggle('faved', favs.has(id) && !voted.has(id));
+        p.classList.toggle('voted', voted.has(id));
+      });
+      $$('button[data-id]', grid).forEach((b) => b.classList.toggle('faved', favs.has(b.dataset.id)));
+      hudVote.textContent = closed ? '투표 마감' : voted.size ? '투표 완료' : `★ 찜 ${favs.size} · 투표하러 가기`;
       hudVote.hidden = false;
     };
-    const render = () => {
+    const renderFav = () => {
       if (!on) return;
-      const w = works[vi], mine = picks.has(w.id), full = picks.size >= max;
+      const mine = favs.has(works[vi].id);
       bar.hidden = false;
-      btn.hidden = closed;
       btn.classList.toggle('on', mine);
-      btn.disabled = busy || (!mine && full);
-      btn.textContent = mine ? '✓ 투표한 작품 · 취소하기' : '이 작품에 투표하기';
-      note.textContent = error || (closed ? '투표가 마감되었습니다.'
-        : !mine && full ? `${max}점을 모두 골랐습니다. 다른 작품을 취소하면 바꿀 수 있습니다.`
-        : `마음에 드는 작품을 ${max}점까지 고를 수 있습니다. 지금 ${picks.size}점 골랐습니다.`);
-      note.classList.toggle('err', !!error);
-      markVoted();
+      btn.textContent = mine ? '★ 찜한 작품' : '☆ 찜해 두기';
+      note.textContent = closed ? '투표는 마감되었습니다.' : `찜해 둔 작품은 전시 끝에 모입니다. 거기서 ${max}점을 골라 투표합니다.`;
     };
-    onShow = () => { error = ''; render(); };
-    btn.addEventListener('click', async () => {
-      const id = works[vi].id, before = new Set(picks);
-      if (picks.has(id)) picks.delete(id); else picks.add(id);
-      busy = true; error = ''; render();
+    const say = (t, err) => { bMsg.textContent = t || ''; bMsg.hidden = !t; bMsg.classList.toggle('err', !!err); };
+    const renderBallot = () => {
+      if (!on) return;
+      sec.hidden = false;
+      $$('a[href="#vote"]').forEach((a) => { a.hidden = false; });
+      const done = voted.size > 0 && !editing;
+      bDone.hidden = !done;
+      ballot.hidden = done || closed;
+      bLead.hidden = done && !closed;
+      if (closed) {
+        bLead.textContent = voted.size ? '투표가 마감되었습니다. 아래는 내가 투표한 작품입니다.' : '투표가 마감되었습니다.';
+        bDone.hidden = !voted.size;
+      }
+      const card = (id, pick) => {
+        const w = works[byId.get(id)];
+        return `<button type="button" data-id="${id}" class="${pick ? 'on' : ''}" aria-pressed="${pick}"><img src="${w.thumb}" loading="lazy" alt=""><span class="no">No. ${pad(w.n)}</span><b>${esc(w.title || '무제')}</b><span>${esc(w.author)}</span></button>`;
+      };
+      if (!bDone.hidden) {
+        $('.ballot-picked').innerHTML = [...voted].filter((id) => byId.has(id)).map((id) => card(id, true)).join('');
+        $('.ballot-edit').hidden = closed;
+      }
+      if (ballot.hidden) return;
+      const ids = showAll ? works.map((w) => w.id) : works.map((w) => w.id).filter((id) => favs.has(id) || chosen.has(id));
+      bLead.textContent = !ids.length ? '아직 찜한 작품이 없습니다. 작품을 눌러 크게 보고 ☆ 찜해 두면 여기에 모입니다.'
+        : `${showAll ? '전체 작품' : '찜한 작품'} 가운데 ${max}점까지 골라 주세요. 지금 ${chosen.size}점 골랐습니다.`;
+      bGrid.innerHTML = ids.map((id) => card(id, chosen.has(id))).join('');
+      bAll.textContent = showAll ? '찜한 작품만 보기' : '전체 작품에서 고르기';
+      bSend.disabled = busy || chosen.size === 0;
+      bSend.textContent = voted.size ? '투표 바꾸기' : '투표하기';
+    };
+    const renderAll = () => { markVoted(); renderBallot(); if (viewer.open) renderFav(); };
+    onShow = renderFav;
+
+    btn.addEventListener('click', () => {
+      const id = works[vi].id;
+      if (favs.has(id)) favs.delete(id); else favs.add(id);
+      saveFavs(); renderAll();
+    });
+    hudVote.addEventListener('click', () => sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }));
+    bGrid.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-id]');
+      if (!b) return;
+      const id = b.dataset.id;
+      if (chosen.has(id)) chosen.delete(id);
+      else if (chosen.size >= max) return say(`${max}점까지만 고를 수 있습니다. 다른 작품을 한 번 더 눌러 빼고 골라 주세요.`, true);
+      else chosen.add(id);
+      say(''); renderBallot();
+    });
+    bAll.addEventListener('click', () => { showAll = !showAll; renderBallot(); });
+    $('.ballot-edit').addEventListener('click', () => { editing = true; chosen = new Set(voted); say(''); renderBallot(); });
+    bSend.addEventListener('click', async () => {
+      busy = true; say(''); renderBallot();
       try {
-        const res = await call('/vote', post({ voter, picks: [...picks] }));
-        picks = new Set(res.picks);
-      } catch (e) { picks = before; error = e.message; }
-      busy = false; render();
+        const res = await call('/vote', post({ voter, picks: [...chosen] }));
+        voted = new Set(res.picks); editing = false;
+      } catch (e) { say(e.message, true); }
+      busy = false; renderAll();
     });
     call(`/vote?ex=${encodeURIComponent(EX)}&voter=${voter}`).then((res) => {
-      on = true; max = res.max; closed = res.closed;
-      picks = new Set(res.picks.filter((id) => works.some((w) => w.id === id)));
-      if (viewer.open) render(); else markVoted();
-    }).catch(() => { /* 서버에 투표 기능이 없으면 버튼을 보이지 않는다 */ });
+      max = res.max; closed = res.closed;
+      voted = new Set(res.picks.filter((id) => byId.has(id)));
+      chosen = new Set(voted); editing = voted.size === 0; on = true;
+      renderAll();
+    }).catch(() => { /* 서버에 투표 기능이 없으면 아무것도 보이지 않는다 */ });
 
     /* 방명록 */
     const form = $('.gb-form'), list = $('.gb-list'), count = $('.gb-count'), msg = $('.gb-msg');

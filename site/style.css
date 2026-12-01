@@ -195,18 +195,40 @@ h1 small {
 .gb-list span { display: block; margin-top: 8px; font-size: 0.76rem; color: #6d665a; }
 .gb-list b { font-weight: 500; color: var(--paper-ink); }
 
-/* ── 투표 ── */
+/* ── 투표: 관람 중에는 찜, 전시 끝에서 투표 ── */
 .vote-bar { padding: 16px clamp(22px, 3vw, 38px); border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .vote-btn { width: 100%; padding: 0.85em 1em; background: none; border: 1px solid var(--lamp); color: var(--lamp); font-family: var(--sans); font-size: 0.95rem; transition: background 0.15s, color 0.15s; }
-.vote-btn:hover:not(:disabled) { background: var(--lamp); color: #1a1917; }
+.vote-btn:hover { background: rgba(241, 194, 125, 0.12); }
 .vote-btn.on { background: var(--lamp); color: #1a1917; font-weight: 500; }
-.vote-btn:disabled { opacity: 0.4; cursor: default; }
 .vote-note { font-size: 0.78rem; color: var(--ink-faint); line-height: 1.6; }
-.vote-note.err { color: var(--red); }
 .hud-vote { background: none; border: 1px solid var(--line); padding: 0.55em 0.95em; color: var(--lamp); font-size: 0.72rem; white-space: nowrap; }
 .hud-vote:hover { border-color: var(--lamp); }
-.piece.voted .label::after { content: "✓ 내가 투표한 작품"; display: block; margin-top: 9px; font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.04em; color: #8a4a12; }
-.index-grid button.voted b::before { content: "✓ "; color: var(--lamp); }
+.piece.faved .label::after, .piece.voted .label::after { display: block; margin-top: 9px; font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.04em; color: #8a4a12; }
+.piece.faved .label::after { content: "★ 찜한 작품"; }
+.piece.voted .label::after { content: "✓ 내가 투표한 작품"; }
+.index-grid button.faved b::before { content: "★ "; color: var(--lamp); }
+.vote { background: var(--wall); border-top: 1px solid #000; }
+.vote .in { display: grid; grid-template-columns: minmax(150px, 230px) minmax(0, 1fr); column-gap: clamp(24px, 6vw, 96px); row-gap: 28px; align-items: start; }
+.vote-box { display: grid; gap: 24px; min-width: 0; }
+.ballot, .ballot-done { display: grid; gap: 24px; }
+.ballot-lead, .ballot-thanks { color: #d6d0c4; max-width: 34em; }
+.ballot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.ballot-grid:empty { display: none; }
+.ballot-grid button { position: relative; display: grid; gap: 2px; text-align: left; background: none; border: 1px solid var(--line); padding: 8px 8px 12px; color: var(--ink-dim); font-size: 0.8rem; transition: border-color 0.15s; }
+.ballot-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 8px; }
+.ballot-grid .no { font-size: 0.64rem; color: var(--ink-faint); }
+.ballot-grid b { font: 500 0.92rem/1.4 var(--serif); color: var(--ink); }
+.ballot-grid button:hover { border-color: var(--ink-dim); }
+.ballot-grid button.on { border-color: var(--lamp); background: rgba(241, 194, 125, 0.08); }
+.ballot-grid button.on::after { content: "✓"; position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; display: grid; place-items: center; background: var(--lamp); color: #1a1917; font-weight: 600; }
+.ballot-picked button { cursor: default; }
+.ballot-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.ballot-send { background: var(--lamp); border-color: var(--lamp); color: #1a1917; font-weight: 500; padding: 0.8em 2em; }
+.ballot-send:disabled { background: none; color: var(--ink-faint); border-color: var(--line); cursor: default; }
+.ballot-all { justify-self: start; background: none; border: 0; padding: 0; color: var(--ink-dim); font-size: 0.86rem; text-decoration: underline; text-underline-offset: 3px; }
+.ballot-all:hover { color: var(--ink); }
+.ballot-msg { font-size: 0.88rem; color: var(--lamp); }
+.ballot-msg.err { color: var(--red); }
 
 /* ── 전시실 ── */
 .hall { position: relative; background: var(--wall); }
@@ -328,6 +350,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
   .entrance-piece { justify-self: start; width: min(74%, 300px); margin-top: 20px; }
   .greetings .in, .foreword .in, .guest .in { grid-template-columns: 1fr; }
   .gb { grid-column: 1; }
+  .vote .in { grid-template-columns: 1fr; }
+  .ballot-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
   .gb-form { grid-template-columns: 1fr; }
   .g-tabs { display: flex; flex-wrap: wrap; gap: 8px; position: static; }
   .g-tabs button { border: 1px solid var(--line); padding: 8px 14px; }
