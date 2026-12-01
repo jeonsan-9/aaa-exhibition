@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>전시 올리기 · AAA 천체사진전</title>
+<title>관리 페이지 · 전시 올리기 · AAA 천체사진전</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Noto+Serif+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,6 +13,10 @@
   .up { min-height: 100vh; }
   .up-top { padding-block: 28px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.04em; color: var(--ink-dim); }
   .up-top a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-top: 6px; }
+  .tabs a { padding: 0.75em 1.2em; text-decoration: none; color: var(--ink-dim); font-size: 0.92rem; border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; }
+  .tabs a:hover { color: var(--ink); }
+  .tabs a[aria-current] { color: var(--ink); border-color: var(--line); background: var(--wall); border-bottom: 1px solid var(--wall); }
   .up-top a:hover { color: var(--ink); border-color: var(--ink-dim); }
   .up-head { padding-block: clamp(28px, 7vh, 72px) clamp(32px, 6vh, 56px); max-width: 720px; }
   .up-head h1 { font: 600 clamp(2rem, 5.4vw, 3.4rem)/1.2 var(--serif); letter-spacing: -0.01em; }
@@ -62,7 +66,8 @@
 </head>
 <body>
 <div class="app up">
-  <header class="in up-top"><span>AAA 천체사진전</span><span class="up-links"><a href="../admin/">투표 결과 · 방명록 관리</a>　<a href="../">전시 보러 가기 →</a></span></header>
+  <header class="in up-top"><span>AAA 천체사진전 · 관리 페이지</span><a href="../">전시 보러 가기 →</a></header>
+  <div class="in"><nav class="tabs" aria-label="관리 메뉴"><a href="../admin/">투표 결과 · 방명록</a><a href="../upload/" aria-current="page">전시 올리기</a></nav></div>
   <main class="in">
     <div class="up-head">
       <h1>전시 올리기</h1>
