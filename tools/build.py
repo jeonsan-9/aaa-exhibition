@@ -576,7 +576,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
   <div class="credits"><h2>참여 작가</h2><ul>{credits}</ul></div>
   <div class="foot-meta">
     <p><b>{E(title)}</b><br>{E(host)}</p>
-    {'<p class="past"><a class="foot-upload" href="../upload/">전시 올리기</a></p>' if upload_url() else ""}
+    {'<p class="past"><a class="foot-upload" href="../upload/">전시 올리기</a><a class="foot-upload" href="../admin/">관리 (투표 결과 · 방명록)</a></p>' if upload_url() else ""}
     {f'<p class="past"><span>다른 전시</span>{past}</p>' if past else ""}
   </div>
 </div></footer>
