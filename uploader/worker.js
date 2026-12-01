@@ -9,9 +9,12 @@
 //   GITHUB_REPO      (Text)    예: jeonsan-9/aaa-exhibition
 //   SITE_URL         (Text)    예: https://jeonsan-9.github.io/aaa-exhibition
 //   ALLOWED_ORIGIN   (Text, 선택) 예: https://jeonsan-9.github.io
+//   VOTE_PICKS       (Text, 선택) 한 사람이 고를 수 있는 작품 수. 기본 3
+//
+// 투표와 방명록을 쓰려면 D1 데이터베이스를 하나 만들어 이름 DB 로 연결한다 (Settings → Bindings).
 
 const NAME_RE = /^[0-9A-Za-z][0-9A-Za-z_-]{0,39}$/;
-const RESERVED = ["upload", "assets", "index"];
+const RESERVED = ["upload", "admin", "assets", "index"];
 const MAX_BYTES = 95 * 1024 * 1024;
 const WORKFLOW = "deploy.yml";
 
@@ -42,13 +45,118 @@ async function sameText(a, b) {
   return diff === 0;
 }
 
+// ───────────── 투표 · 방명록 (D1) ─────────────
+const EX_RE = /^[0-9a-z가-힣_-]{1,40}$/;
+const VOTER_RE = /^[0-9a-f]{32}$/;
+const WORK_RE = /^[0-9a-f]{8}$/;
+const BALLOTS_PER_IP = 20;       // 같은 곳(같은 와이파이)에서 한 전시에 넣을 수 있는 표
+const NOTES_PER_IP_HOUR = 5;     // 같은 곳에서 1시간에 쓸 수 있는 방명록
+let ready = false;
+
+async function db(env) {
+  if (!ready) {
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS votes (ex TEXT NOT NULL, voter TEXT NOT NULL, picks TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ex, voter))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS guestbook (id INTEGER PRIMARY KEY AUTOINCREMENT, ex TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
+    ]);
+    ready = true;
+  }
+  return env.DB;
+}
+async function ipTag(request, env) { // IP 는 그대로 두지 않고 알아볼 수 없게 바꿔 저장한다
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + "|" + (env.UPLOAD_PASSWORD || "")));
+  return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max);
+
+async function api(request, env, url, json, admin) {
+  if (!env.DB) return json(503, { error: "투표와 방명록이 아직 켜지지 않았습니다." });
+  const d = await db(env);
+  const picksMax = Math.min(10, Math.max(1, Number(env.VOTE_PICKS) || 3));
+  const method = request.method;
+  const body = method === "POST" ? await request.json().catch(() => ({})) : {};
+  const ex = clean(url.searchParams.get("ex") || body.ex, 40).toLowerCase();
+  if (!EX_RE.test(ex)) return json(400, { error: "전시 이름이 올바르지 않습니다." });
+  const closed = async () => !!(await d.prepare("SELECT v FROM settings WHERE k = ?").bind("closed:" + ex).first());
+  const now = Date.now();
+
+  if (url.pathname === "/vote" && method === "GET") {
+    const voter = url.searchParams.get("voter") || "";
+    const row = VOTER_RE.test(voter) ? await d.prepare("SELECT picks FROM votes WHERE ex = ? AND voter = ?").bind(ex, voter).first() : null;
+    return json(200, { ok: true, max: picksMax, closed: await closed(), picks: row ? JSON.parse(row.picks) : [] });
+  }
+  if (url.pathname === "/vote" && method === "POST") {
+    const voter = String(body.voter || "");
+    const picks = [...new Set(Array.isArray(body.picks) ? body.picks.map(String) : [])];
+    if (!VOTER_RE.test(voter) || picks.some((x) => !WORK_RE.test(x))) return json(400, { error: "투표 내용이 올바르지 않습니다." });
+    if (picks.length > picksMax) return json(400, { error: `작품은 ${picksMax}점까지 고를 수 있습니다.` });
+    if (await closed()) return json(403, { error: "투표가 마감되었습니다." });
+    const ip = await ipTag(request, env);
+    const mine = await d.prepare("SELECT 1 FROM votes WHERE ex = ? AND voter = ?").bind(ex, voter).first();
+    if (!mine) {
+      const n = await d.prepare("SELECT COUNT(*) AS n FROM votes WHERE ex = ? AND ip = ?").bind(ex, ip).first();
+      if (n.n >= BALLOTS_PER_IP) return json(429, { error: "이곳에서는 투표가 너무 많이 들어왔습니다. 집행부에 알려 주세요." });
+    }
+    if (picks.length === 0) await d.prepare("DELETE FROM votes WHERE ex = ? AND voter = ?").bind(ex, voter).run();
+    else {
+      await d.prepare("INSERT INTO votes (ex, voter, picks, ip, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (ex, voter) DO UPDATE SET picks = excluded.picks, at = excluded.at")
+        .bind(ex, voter, JSON.stringify(picks), ip, now).run();
+    }
+    return json(200, { ok: true, max: picksMax, picks });
+  }
+  if (url.pathname === "/guestbook" && method === "GET") {
+    const rows = await d.prepare("SELECT id, name, text, at FROM guestbook WHERE ex = ? ORDER BY id DESC LIMIT 300").bind(ex).all();
+    return json(200, { ok: true, items: rows.results });
+  }
+  if (url.pathname === "/guestbook" && method === "POST") {
+    const name = clean(body.name, 20) || "익명";
+    const text = clean(body.text, 500);
+    if (text.length < 2) return json(400, { error: "글을 적어 주세요." });
+    const ip = await ipTag(request, env);
+    const n = await d.prepare("SELECT COUNT(*) AS n FROM guestbook WHERE ip = ? AND at > ?").bind(ip, now - 3600000).first();
+    if (n.n >= NOTES_PER_IP_HOUR) return json(429, { error: "방명록을 너무 자주 남겼습니다. 조금 뒤에 다시 해 주세요." });
+    const r = await d.prepare("INSERT INTO guestbook (ex, name, text, ip, at) VALUES (?, ?, ?, ?, ?)").bind(ex, name, text, ip, now).run();
+    return json(200, { ok: true, item: { id: r.meta.last_row_id, name, text, at: now } });
+  }
+
+  // 아래부터는 집행부(비밀번호)만
+  const denied = await admin();
+  if (denied) return denied;
+  if (url.pathname === "/results" && method === "GET") {
+    const rows = await d.prepare("SELECT picks, ip FROM votes WHERE ex = ?").bind(ex).all();
+    const counts = {}, places = {};
+    for (const r of rows.results) {
+      for (const id of JSON.parse(r.picks)) counts[id] = (counts[id] || 0) + 1;
+      places[r.ip] = (places[r.ip] || 0) + 1;
+    }
+    const notes = await d.prepare("SELECT id, name, text, at FROM guestbook WHERE ex = ? ORDER BY id DESC").bind(ex).all();
+    return json(200, { ok: true, max: picksMax, closed: await closed(), ballots: rows.results.length, counts, busiest: Math.max(0, ...Object.values(places)), guestbook: notes.results });
+  }
+  if (url.pathname === "/settings" && method === "POST") {
+    if (body.closed) await d.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES (?, '1')").bind("closed:" + ex).run();
+    else await d.prepare("DELETE FROM settings WHERE k = ?").bind("closed:" + ex).run();
+    return json(200, { ok: true, closed: !!body.closed });
+  }
+  if (url.pathname === "/guestbook" && method === "DELETE") {
+    await d.prepare("DELETE FROM guestbook WHERE ex = ? AND id = ?").bind(ex, Number(url.searchParams.get("id")) || 0).run();
+    return json(200, { ok: true });
+  }
+  if (url.pathname === "/votes" && method === "DELETE") { // 시험 삼아 넣은 표 지우기
+    await d.prepare("DELETE FROM votes WHERE ex = ?").bind(ex).run();
+    return json(200, { ok: true });
+  }
+  return json(404, { error: "없는 주소입니다." });
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGIN || "").split(",").map((s) => s.trim()).filter(Boolean);
     const cors = {
       "Access-Control-Allow-Origin": allowed.length === 0 ? "*" : allowed.includes(origin) ? origin : allowed[0],
-      "Access-Control-Allow-Methods": "PUT, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, X-Password",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
@@ -57,7 +165,35 @@ export default {
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader" });
+    const url = new URL(request.url);
+
+    // 비밀번호 확인 (틀린 횟수 제한 포함). 통과하면 null, 아니면 돌려줄 응답.
+    const admin = async () => {
+      if (!env.UPLOAD_PASSWORD) return json(500, { error: "서버 설정이 끝나지 않았습니다. 관리자에게 알려 주세요." });
+      const now = Date.now();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (blocked("ip:" + ip, PER_IP, now) || blocked("all", GLOBAL, now)) {
+        return json(429, { error: "비밀번호를 여러 번 틀려 잠시 막혔습니다. 10분 뒤에 다시 해 주세요." });
+      }
+      if (!(await sameText(request.headers.get("X-Password") || "", env.UPLOAD_PASSWORD))) {
+        recordFail("ip:" + ip, now);
+        recordFail("all", now);
+        await new Promise((r) => setTimeout(r, 1500));
+        return json(401, { error: "비밀번호가 맞지 않습니다." });
+      }
+      return null;
+    };
+
+    if (["/vote", "/votes", "/guestbook", "/results", "/settings"].includes(url.pathname)) {
+      if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 쓸 수 없습니다." });
+      try {
+        return await api(request, env, url, json, admin);
+      } catch (e) {
+        console.log("api error", url.pathname, String(e));
+        return json(500, { error: "서버에서 문제가 생겼습니다. 잠시 뒤에 다시 해 주세요." });
+      }
+    }
+    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB });
     if (request.method !== "PUT") return json(405, { error: "지원하지 않는 요청입니다." });
     if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 올릴 수 없습니다." });
     if (!env.UPLOAD_PASSWORD || !env.GITHUB_TOKEN || !env.GITHUB_REPO) {
@@ -65,25 +201,16 @@ export default {
     }
 
     // 1. 비밀번호
-    const now = Date.now();
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    if (blocked("ip:" + ip, PER_IP, now) || blocked("all", GLOBAL, now)) {
-      return json(429, { error: "비밀번호를 여러 번 틀려 잠시 막혔습니다. 10분 뒤에 다시 해 주세요." });
-    }
-    if (!(await sameText(request.headers.get("X-Password") || "", env.UPLOAD_PASSWORD))) {
-      recordFail("ip:" + ip, now);
-      recordFail("all", now);
-      await new Promise((r) => setTimeout(r, 1500));
-      return json(401, { error: "비밀번호가 맞지 않습니다." });
-    }
+    const denied = await admin();
+    if (denied) return denied;
 
     // 2. 이름과 파일 확인
-    const name = (new URL(request.url).searchParams.get("name") || "").trim().toLowerCase();
+    const name = (url.searchParams.get("name") || "").trim().toLowerCase();
     if (!NAME_RE.test(name) || RESERVED.includes(name)) {
       return json(400, { error: "전시 이름은 영문, 숫자, - 만 쓸 수 있습니다. 예: 2026-2" });
     }
     // 올리기 전에 페이지가 비밀번호와 이름만 먼저 확인해 보는 요청
-    if (new URL(request.url).searchParams.has("check")) return json(200, { ok: true, check: true });
+    if (url.searchParams.has("check")) return json(200, { ok: true, check: true });
     const size = Number(request.headers.get("Content-Length") || 0);
     if (!size || !request.body) return json(411, { error: "파일이 비어 있습니다." });
     if (size > MAX_BYTES) return json(413, { error: "파일이 너무 큽니다. 95MB 이하로 줄여 주세요." });

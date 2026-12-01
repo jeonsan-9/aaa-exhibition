@@ -50,6 +50,25 @@ Worker 화면 위쪽에 `https://aaa-upload.<내계정>.workers.dev` 같은 주�
 
 3분쯤 뒤부터 `https://jeonsan-9.github.io/aaa-exhibition/upload/` 에서 올릴 수 있고, 전시 맨 아래에 **전시 올리기** 링크가 생깁니다.
 
+## 5. 투표와 방명록 켜기 (선택, 5분)
+
+투표와 방명록은 Cloudflare 의 무료 데이터베이스(D1)에 저장됩니다. 계정은 그대로 쓰고 데이터베이스만 하나 만들어 연결합니다.
+
+1. Cloudflare 왼쪽 메뉴 **Storage & Databases → D1 SQL Database → Create Database**. 이름은 `aaa-exhibition` 처럼 아무거나 적고 **Create**.
+2. **Workers & Pages → aaa-upload → Settings → Bindings → Add → D1 database**.
+   - **Variable name** 은 꼭 `DB` (대문자)
+   - **D1 database** 는 방금 만든 것을 고르고 **Deploy**
+3. **Edit code** 에서 코드를 전부 지우고 지금의 [`worker.js`](worker.js) 를 다시 통째로 붙여 넣은 뒤 **Deploy**. (표는 처음 쓸 때 알아서 만들어집니다)
+4. 브라우저로 Worker 주소를 열어 `"votes":true` 가 보이면 켜진 것입니다.
+
+켜지면 전시 사이트에서 작품을 크게 볼 때 **이 작품에 투표하기** 버튼이 생기고, 맨 아래에 방명록이 생깁니다.
+
+- **결과 보기**: `https://jeonsan-9.github.io/aaa-exhibition/admin/` 에서 올리기 비밀번호를 넣으면 순위와 방명록이 나옵니다. 순위를 엑셀용 파일로 내려받을 수 있고, 투표 마감과 방명록 글 지우기도 여기서 합니다.
+- **한 사람이 고를 수 있는 작품 수**: 기본 3점. 바꾸려면 **Variables and Secrets** 에 Text 로 `VOTE_PICKS` 를 넣습니다. (예: `1`)
+- **중복 투표**: 로그인 없이 기기(브라우저)마다 한 번입니다. 다시 누르면 새 표가 아니라 자기 표가 바뀝니다. 다른 기기나 시크릿 창으로 또 투표하는 것까지는 막지 못합니다. 대신 한 곳(같은 와이파이)에서 한 전시에 20표가 넘으면 더 받지 않고, 결과 화면에 한 곳에서 몰린 표 수가 표시됩니다.
+- **투표를 시작한 뒤에는** 작품의 제목, 이름, 사진 파일 이름을 바꾸지 않는 것이 좋습니다. 바꾸면 그 작품이 받은 표가 새 작품과 이어지지 않습니다. 순서를 바꾸거나 작품을 추가하는 것은 괜찮습니다.
+- **방명록 글**은 누구나 바로 올릴 수 있고 바로 보입니다. 곤란한 글은 결과 화면에서 지웁니다.
+
 ## 알아 둘 것
 
 - **비밀번호 바꾸기**: Cloudflare 에서 `UPLOAD_PASSWORD` 값만 새로 넣으면 됩니다.

@@ -62,7 +62,7 @@
 </head>
 <body>
 <div class="app up">
-  <header class="in up-top"><span>AAA 천체사진전</span><a href="../">전시 보러 가기 →</a></header>
+  <header class="in up-top"><span>AAA 천체사진전</span><span class="up-links"><a href="../admin/">투표 결과 · 방명록 관리</a>　<a href="../">전시 보러 가기 →</a></span></header>
   <main class="in">
     <div class="up-head">
       <h1>전시 올리기</h1>
@@ -125,7 +125,7 @@
   const f = $("f"), nameEl = $("name"), fileEl = $("file"), pwEl = $("pw"), go = $("go");
   const drop = $("drop"), msg = $("msg"), bar = $("bar"), state = $("state");
   const MAX = 95 * 1024 * 1024;
-  const RESERVED = ["upload", "assets", "index"];
+  const RESERVED = ["upload", "admin", "assets", "index"];
   let confirmed = "";
 
   const show = (kind, html) => { msg.className = "msg " + kind; msg.innerHTML = html; msg.hidden = false; };

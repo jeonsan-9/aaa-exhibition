@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import hashlib
 import html
 import json
 import re
@@ -50,7 +51,7 @@ DIST = ROOT / "dist"
 WORK = ROOT / ".build"
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".gif"}
 DEFAULT_SECTION = "본 전시"
-RESERVED = {"upload", "assets", "index"}
+RESERVED = {"upload", "admin", "assets", "index"}
 FORM = ROOT / "양식" / "작품목록_양식.xlsx"
 E = html.escape
 warnings: list[str] = []
@@ -452,8 +453,23 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
     if intro or bgm:
         foreword = f'<section class="foreword band" id="foreword"><div class="in"><h2>작품 소개</h2><div class="prose">{paras(intro)}</div>{bgm}</div></section>'
 
+    api = upload_url()
     guest = ""
-    if guestbook:
+    if api:  # 사이트 안 방명록 (올리기 서버에 저장)
+        link = f'<a class="gb-link" href="{E(guestbook)}" target="_blank" rel="noopener">방명록 폼으로 남기기 ↗</a>' if guestbook else ""
+        guest = (
+            '<section class="guest band" id="guestbook"><div class="in"><h2>방명록</h2>'
+            '<div class="gb">'
+            "<p>전시를 보고 떠오른 말을 남겨 주세요. 사진을 낸 부원들이 하나씩 읽습니다.</p>"
+            '<form class="gb-form" novalidate>'
+            '<label class="gb-name"><span>이름</span><input name="name" type="text" maxlength="20" autocomplete="off" placeholder="익명"></label>'
+            '<label class="gb-text"><span>남길 말</span><textarea name="text" rows="3" maxlength="500" required></textarea></label>'
+            '<div class="gb-send"><button class="cta" type="submit">남기기</button><p class="gb-msg" role="status" hidden></p></div>'
+            f"</form>{link}"
+            '<p class="gb-count" hidden></p><ul class="gb-list"></ul>'
+            "</div></div></section>"
+        )
+    elif guestbook:
         guest = (
             '<section class="guest band" id="guestbook"><div class="in"><h2>방명록</h2>'
             "<p>전시를 보고 떠오른 말을 남겨 주세요. 사진을 낸 부원들이 하나씩 읽습니다.</p>"
@@ -469,7 +485,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
     past = "".join(f'<a href="../{E(s)}/">{E(t)}</a>' for s, t in others)
 
     data = [
-        {k: w.get(k, "") for k in ("n", "title", "author", "aff", "date", "place", "gear", "settings", "comment", "full", "thumb", "w", "h", "color")}
+        {k: w.get(k, "") for k in ("id", "n", "title", "author", "aff", "date", "place", "gear", "settings", "comment", "full", "thumb", "w", "h", "color")}
         | {"section": w.get("section") or DEFAULT_SECTION}
         for w in works
     ]
@@ -496,7 +512,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
 </head>
 <body>
 <!--body-->
-<div class="app" data-embed="on">
+<div class="app" data-embed="on" data-api="{E(api)}" data-ex="{E(slug)}">
 <header class="nav">
   <a class="nav-id" href="#top"><b>AAA</b><span>{E(term)}</span></a>
   <nav aria-label="전시 안내">{nav}</nav>
@@ -530,6 +546,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
     <div class="floor" aria-hidden="true"></div>
     <div class="hud">
       <p class="hud-now"><b class="hud-count">01</b><span> / {len(works):02d}</span><em class="hud-title"></em></p>
+      <button class="hud-vote" type="button" data-open-index hidden></button>
       <div class="hud-rail" aria-hidden="true"><i></i></div>
       <div class="hud-btns"><button type="button" data-step="-1" aria-label="이전 작품">←</button><button type="button" data-step="1" aria-label="다음 작품">→</button></div>
     </div>
@@ -551,6 +568,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
   <div class="viewer-stage"><img alt=""></div>
   <aside class="viewer-side">
     <div class="viewer-text"></div>
+    <div class="vote-bar" hidden><button class="vote-btn" type="button"></button><p class="vote-note"></p></div>
     <div class="viewer-nav"><button type="button" data-v="-1">← 이전</button><span class="viewer-count"></span><button type="button" data-v="1">다음 →</button></div>
   </aside>
   <button class="viewer-close" type="button" aria-label="닫기">닫기</button>
@@ -578,6 +596,29 @@ def upload_url() -> str:
     except (OSError, ValueError):
         return ""
     return url.rstrip("/") if url.startswith("https://") else ""
+
+
+def build_admin_page(built: list) -> None:
+    """집행부용 결과 보기: 투표 순위, 방명록 관리. 비밀번호는 서버가 확인한다."""
+    page = ROOT / "pages" / "admin.html"
+    if not page.exists():
+        return
+    out = DIST / "admin"
+    out.mkdir(parents=True)
+    shutil.copytree(SITE, out / "assets")
+    conf = {
+        "url": upload_url(),
+        "exhibitions": [
+            {
+                "slug": slug,
+                "title": info.get("title") or slug,
+                "works": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works],
+            }
+            for slug, info, _rooms, _greetings, works in built
+        ],
+    }
+    text = page.read_text(encoding="utf-8").replace("__CONFIG__", json.dumps(conf, ensure_ascii=False).replace("</", "<\\/"))
+    (out / "index.html").write_text(text, encoding="utf-8")
 
 
 def build_upload_page(existing: list[str]) -> None:
@@ -654,14 +695,24 @@ def main() -> int:
 
         out = DIST / slug
         (out / "img").mkdir(parents=True)
+        seen: set[str] = set()
         for n, w in enumerate(works, 1):
             w["n"] = n
+            # 투표용 고유 번호: 순서를 바꿔 다시 올려도 같은 작품이면 같은 값
+            base = "|".join((w.get("author") or "", w.get("title") or "", Path(w["path"]).stem))
+            wid, k = hashlib.sha1(base.encode("utf-8")).hexdigest()[:8], 0
+            while wid in seen:
+                k += 1
+                wid = hashlib.sha1(f"{base}|{k}".encode("utf-8")).hexdigest()[:8]
+            seen.add(wid)
+            w["id"] = wid
             process_image(w, n, out / "img")
         shutil.copytree(SITE, out / "assets")
         built.append((slug, info, rooms, greetings, works))
         print(f"  작품 {len(works)}점")
 
     build_upload_page([b[0] for b in built])
+    build_admin_page(built)
     (DIST / ".nojekyll").write_text("")
     if not built:
         print("전시가 하나도 없습니다. inbox/ 에 zip 을 넣어 주세요.")

@@ -175,6 +175,38 @@ h1 small {
 .guest { background: var(--wall-deep); border-top: 1px solid #000; }
 .guest p { max-width: 30em; color: #d6d0c4; }
 .guest .cta { grid-column: 2; justify-self: start; }
+.gb { grid-column: 2; display: grid; gap: 22px; min-width: 0; max-width: 640px; }
+.gb-form { display: grid; grid-template-columns: minmax(0, 200px) 1fr; gap: 14px; }
+.gb-form label { display: grid; gap: 6px; font-size: 0.8rem; color: var(--ink-dim); }
+.gb-text, .gb-send { grid-column: 1 / -1; }
+.gb-form input, .gb-form textarea { font: 400 1rem/1.6 var(--sans); color: var(--ink); background: var(--wall); border: 1px solid var(--line); border-radius: 0; padding: 0.7em 0.85em; width: 100%; resize: vertical; }
+.gb-form input:focus-visible, .gb-form textarea:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+.gb-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.gb-send .cta { grid-column: auto; background: none; padding: 0.7em 1.5em; }
+.gb-send .cta:hover:not(:disabled) { border-color: var(--lamp); color: var(--lamp); }
+.gb-send .cta:disabled { opacity: 0.5; cursor: default; }
+.guest .gb-msg { font-size: 0.88rem; color: var(--lamp); }
+.guest .gb-msg.err { color: var(--red); }
+.gb-link { justify-self: start; font-size: 0.86rem; color: var(--ink-dim); text-underline-offset: 3px; }
+.guest .gb-count { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--ink-faint); padding-top: 22px; border-top: 1px solid var(--line); max-width: none; }
+.gb-list { display: grid; gap: 14px; }
+.gb-list li { background: var(--paper); color: var(--paper-ink); padding: 16px 18px 14px; }
+.guest .gb-list p { color: inherit; max-width: none; font-size: 0.95rem; line-height: 1.8; }
+.gb-list span { display: block; margin-top: 8px; font-size: 0.76rem; color: #6d665a; }
+.gb-list b { font-weight: 500; color: var(--paper-ink); }
+
+/* ── 투표 ── */
+.vote-bar { padding: 16px clamp(22px, 3vw, 38px); border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.vote-btn { width: 100%; padding: 0.85em 1em; background: none; border: 1px solid var(--lamp); color: var(--lamp); font-family: var(--sans); font-size: 0.95rem; transition: background 0.15s, color 0.15s; }
+.vote-btn:hover:not(:disabled) { background: var(--lamp); color: #1a1917; }
+.vote-btn.on { background: var(--lamp); color: #1a1917; font-weight: 500; }
+.vote-btn:disabled { opacity: 0.4; cursor: default; }
+.vote-note { font-size: 0.78rem; color: var(--ink-faint); line-height: 1.6; }
+.vote-note.err { color: var(--red); }
+.hud-vote { background: none; border: 1px solid var(--line); padding: 0.55em 0.95em; color: var(--lamp); font-size: 0.72rem; white-space: nowrap; }
+.hud-vote:hover { border-color: var(--lamp); }
+.piece.voted .label::after { content: "✓ 내가 투표한 작품"; display: block; margin-top: 9px; font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.04em; color: #8a4a12; }
+.index-grid button.voted b::before { content: "✓ "; color: var(--lamp); }
 
 /* ── 전시실 ── */
 .hall { position: relative; background: var(--wall); }
@@ -295,6 +327,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
   .entrance-in { grid-template-columns: 1fr; }
   .entrance-piece { justify-self: start; width: min(74%, 300px); margin-top: 20px; }
   .greetings .in, .foreword .in, .guest .in { grid-template-columns: 1fr; }
+  .gb { grid-column: 1; }
+  .gb-form { grid-template-columns: 1fr; }
   .g-tabs { display: flex; flex-wrap: wrap; gap: 8px; position: static; }
   .g-tabs button { border: 1px solid var(--line); padding: 8px 14px; }
   .g-tabs button[aria-selected="true"] { border-color: var(--lamp); }
