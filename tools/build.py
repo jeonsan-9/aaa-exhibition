@@ -124,6 +124,7 @@ WORK_FIELDS = [  # 순서가 곧 우선순위. 머리글에 이 낱말이 들어
     ("order", ["순서", "번호", "order"]),
 ]
 INFO_FIELDS = [
+    ("novote", ["투표"]),
     ("title", ["제목", "전시명", "title"]),
     ("edition", ["회차", "edition"]),
     ("term", ["학기", "term"]),
@@ -335,6 +336,16 @@ def process_image(w: dict, n: int, outdir: Path) -> None:
     w["full"], w["thumb"] = f"img/{n:02d}.webp", f"img/{n:02d}-s.webp"
 
 
+def no_vote(info: dict, section: str) -> bool:
+    """투표에서 빼는 전시실인가. 전시정보의 '투표 제외' 칸(쉼표로 여러 개, '없음'이면 전부 투표)을 따르고,
+    칸이 없으면 이름에 '특별'이 들어간 전시실(특별 참가)을 뺀다."""
+    spec = info.get("novote")
+    if spec is None:
+        return "특별" in section
+    names = [key(x) for x in re.split(r"[,，、/\n]+", spec) if x.strip()]
+    return key(section) in names
+
+
 # ───────────────────────── HTML ─────────────────────────
 def paras(text: str) -> str:
     blocks = [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
@@ -503,7 +514,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
 
     data = [
         {k: w.get(k, "") for k in ("id", "n", "title", "author", "aff", "date", "place", "gear", "settings", "comment", "full", "thumb", "w", "h", "color")}
-        | {"section": w.get("section") or DEFAULT_SECTION}
+        | {"section": w.get("section") or DEFAULT_SECTION, "novote": bool(w.get("novote"))}
         for w in works
     ]
     desc = tagline or excerpt(intro, 120) or title
@@ -628,7 +639,7 @@ def build_admin_page(built: list) -> None:
             {
                 "slug": slug,
                 "title": info.get("title") or slug,
-                "works": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works],
+                "works": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works if not w.get("novote")],
             }
             for slug, info, _rooms, _greetings, works in built
         ],
@@ -722,6 +733,7 @@ def main() -> int:
                 wid = hashlib.sha1(f"{base}|{k}".encode("utf-8")).hexdigest()[:8]
             seen.add(wid)
             w["id"] = wid
+            w["novote"] = no_vote(info, w.get("section") or DEFAULT_SECTION)
             process_image(w, n, out / "img")
         shutil.copytree(SITE, out / "assets")
         built.append((slug, info, rooms, greetings, works))

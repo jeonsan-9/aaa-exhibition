@@ -160,7 +160,7 @@
       try { localStorage.setItem('aaa-voter', voter); } catch (_) { /* 이번 방문 동안만 기억 */ }
     }
     let favs = new Set();
-    try { favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter((id) => byId.has(id))); } catch (_) { /* 비어 있는 것으로 */ }
+    try { favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').filter((id) => byId.has(id) && !works[byId.get(id)].novote)); } catch (_) { /* 비어 있는 것으로 */ }
     const saveFavs = () => { try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch (_) { /* 무시 */ } };
     let voted = new Set(), chosen = new Set(), max = 3, closed = false, on = false, editing = true, showAll = false, busy = false;
 
@@ -179,6 +179,8 @@
       if (!on) return;
       const mine = favs.has(works[vi].id);
       bar.hidden = false;
+      btn.hidden = works[vi].novote;
+      if (works[vi].novote) { note.textContent = `${works[vi].section} 작품은 투표 대상이 아닙니다. 편하게 감상해 주세요.`; return; }
       btn.classList.toggle('on', mine);
       btn.textContent = mine ? '★ 찜한 작품' : '☆ 찜해 두기';
       note.textContent = closed ? '투표는 마감되었습니다.' : `찜해 둔 작품은 전시 끝에 모입니다. 거기서 ${max}점을 골라 투표합니다.`;
@@ -205,7 +207,8 @@
         $('.ballot-edit').hidden = closed;
       }
       if (ballot.hidden) return;
-      const ids = showAll ? works.map((w) => w.id) : works.map((w) => w.id).filter((id) => favs.has(id) || chosen.has(id));
+      const open = works.filter((w) => !w.novote).map((w) => w.id);
+      const ids = showAll ? open : open.filter((id) => favs.has(id) || chosen.has(id));
       bLead.textContent = !ids.length ? '아직 찜한 작품이 없습니다. 작품을 눌러 크게 보고 ☆ 찜해 두면 여기에 모입니다.'
         : `${showAll ? '전체 작품' : '찜한 작품'} 가운데 ${max}점까지 골라 주세요. 지금 ${chosen.size}점 골랐습니다.`;
       bGrid.innerHTML = ids.map((id) => card(id, chosen.has(id))).join('');
@@ -218,6 +221,7 @@
 
     btn.addEventListener('click', () => {
       const id = works[vi].id;
+      if (works[vi].novote) return;
       if (favs.has(id)) favs.delete(id); else favs.add(id);
       saveFavs(); renderAll();
     });
@@ -243,7 +247,7 @@
     });
     call(`/vote?ex=${encodeURIComponent(EX)}&voter=${voter}`).then((res) => {
       max = res.max; closed = res.closed;
-      voted = new Set(res.picks.filter((id) => byId.has(id)));
+      voted = new Set(res.picks.filter((id) => byId.has(id) && !works[byId.get(id)].novote));
       chosen = new Set(voted); editing = voted.size === 0; on = true;
       renderAll();
     }).catch(() => { /* 서버에 투표 기능이 없으면 아무것도 보이지 않는다 */ });
