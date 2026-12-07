@@ -51,6 +51,7 @@ const VOTER_RE = /^[0-9a-f]{32}$/;
 const WORK_RE = /^[0-9a-f]{8}$/;
 const BALLOTS_PER_IP = 20;       // 같은 곳(같은 와이파이)에서 한 전시에 넣을 수 있는 표
 const NOTES_PER_IP_HOUR = 5;     // 같은 곳에서 1시간에 쓸 수 있는 방명록
+const TALK_PER_IP_HOUR = 30;     // 같은 곳에서 1시간에 쓸 수 있는 작품 댓글
 let ready = false;
 
 async function db(env) {
@@ -58,6 +59,8 @@ async function db(env) {
     await env.DB.batch([
       env.DB.prepare("CREATE TABLE IF NOT EXISTS votes (ex TEXT NOT NULL, voter TEXT NOT NULL, picks TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ex, voter))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS guestbook (id INTEGER PRIMARY KEY AUTOINCREMENT, ex TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, ex TEXT NOT NULL, work TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS comments_work ON comments (ex, work)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
     ]);
     ready = true;
@@ -120,6 +123,29 @@ async function api(request, env, url, json, admin) {
     const r = await d.prepare("INSERT INTO guestbook (ex, name, text, ip, at) VALUES (?, ?, ?, ?, ?)").bind(ex, name, text, ip, now).run();
     return json(200, { ok: true, item: { id: r.meta.last_row_id, name, text, at: now } });
   }
+  // 작품별 댓글(포스트잇): ?work= 가 있으면 그 작품 것, 없으면 전시 전체
+  if (url.pathname === "/comments" && method === "GET") {
+    const work = url.searchParams.get("work") || "";
+    if (!work) { // 전시 전체 (벽에 붙일 포스트잇)
+      const rows = await d.prepare("SELECT id, work, name, text, at FROM comments WHERE ex = ? ORDER BY id DESC LIMIT 2000").bind(ex).all();
+      return json(200, { ok: true, items: rows.results });
+    }
+    if (!WORK_RE.test(work)) return json(400, { error: "작품이 올바르지 않습니다." });
+    const rows = await d.prepare("SELECT id, name, text, at FROM comments WHERE ex = ? AND work = ? ORDER BY id DESC LIMIT 200").bind(ex, work).all();
+    return json(200, { ok: true, items: rows.results });
+  }
+  if (url.pathname === "/comments" && method === "POST") {
+    const work = String(body.work || "");
+    if (!WORK_RE.test(work)) return json(400, { error: "작품이 올바르지 않습니다." });
+    const name = clean(body.name, 20) || "익명";
+    const text = clean(body.text, 300);
+    if (text.length < 1) return json(400, { error: "댓글을 적어 주세요." });
+    const ip = await ipTag(request, env);
+    const n = await d.prepare("SELECT COUNT(*) AS n FROM comments WHERE ip = ? AND at > ?").bind(ip, now - 3600000).first();
+    if (n.n >= TALK_PER_IP_HOUR) return json(429, { error: "댓글을 너무 자주 남겼습니다. 조금 뒤에 다시 해 주세요." });
+    const r = await d.prepare("INSERT INTO comments (ex, work, name, text, ip, at) VALUES (?, ?, ?, ?, ?, ?)").bind(ex, work, name, text, ip, now).run();
+    return json(200, { ok: true, item: { id: r.meta.last_row_id, name, text, at: now } });
+  }
 
   // 아래부터는 집행부(비밀번호)만
   const denied = await admin();
@@ -132,7 +158,8 @@ async function api(request, env, url, json, admin) {
       places[r.ip] = (places[r.ip] || 0) + 1;
     }
     const notes = await d.prepare("SELECT id, name, text, at FROM guestbook WHERE ex = ? ORDER BY id DESC").bind(ex).all();
-    return json(200, { ok: true, max: picksMax, closed: await closed(), ballots: rows.results.length, counts, busiest: Math.max(0, ...Object.values(places)), guestbook: notes.results });
+    const talk = await d.prepare("SELECT id, work, name, text, at FROM comments WHERE ex = ? ORDER BY id DESC").bind(ex).all();
+    return json(200, { ok: true, max: picksMax, closed: await closed(), ballots: rows.results.length, counts, busiest: Math.max(0, ...Object.values(places)), guestbook: notes.results, comments: talk.results });
   }
   if (url.pathname === "/settings" && method === "POST") {
     if (body.closed) await d.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES (?, '1')").bind("closed:" + ex).run();
@@ -141,6 +168,10 @@ async function api(request, env, url, json, admin) {
   }
   if (url.pathname === "/guestbook" && method === "DELETE") {
     await d.prepare("DELETE FROM guestbook WHERE ex = ? AND id = ?").bind(ex, Number(url.searchParams.get("id")) || 0).run();
+    return json(200, { ok: true });
+  }
+  if (url.pathname === "/comments" && method === "DELETE") {
+    await d.prepare("DELETE FROM comments WHERE ex = ? AND id = ?").bind(ex, Number(url.searchParams.get("id")) || 0).run();
     return json(200, { ok: true });
   }
   if (url.pathname === "/votes" && method === "DELETE") { // 시험 삼아 넣은 표 지우기
@@ -184,7 +215,7 @@ export default {
       return null;
     };
 
-    if (["/vote", "/votes", "/guestbook", "/results", "/settings"].includes(url.pathname)) {
+    if (["/vote", "/votes", "/guestbook", "/comments", "/results", "/settings"].includes(url.pathname)) {
       if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 쓸 수 없습니다." });
       try {
         return await api(request, env, url, json, admin);
@@ -237,7 +268,7 @@ export default {
       return json(200, { ok: true, name, removed });
     }
 
-    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB, delete: true });
+    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB, comments: !!env.DB, delete: true });
     if (request.method !== "PUT") return json(405, { error: "지원하지 않는 요청입니다." });
     if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 올릴 수 없습니다." });
     if (!env.UPLOAD_PASSWORD || !env.GITHUB_TOKEN || !env.GITHUB_REPO) {

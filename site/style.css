@@ -380,3 +380,69 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
   html { scroll-behavior: auto; }
   .frame img { transition: none; }
 }
+
+/* ── 포스트잇 (작품 댓글) ── */
+.pin {
+  position: relative; list-style: none;
+  background: var(--n, #f6e27f); color: #2b2618;
+  padding: 14px 12px 10px; transform: rotate(var(--r, 0deg));
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25), 0 12px 18px -10px rgba(0, 0, 0, 0.7);
+  font-family: "Nanum Pen Script", var(--sans);
+}
+.pin::before { /* 테이프 */
+  content: ""; position: absolute; top: -7px; left: 50%; width: 42px; height: 14px;
+  translate: -50% 0; rotate: -4deg; background: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.pin p { font-size: 1.28rem; line-height: 1.15; overflow-wrap: anywhere; }
+.pin span { display: block; margin-top: 6px; font-size: 1rem; line-height: 1; text-align: right; color: rgba(43, 38, 24, 0.6); }
+.pin.new { animation: stick 0.55s cubic-bezier(0.2, 0.8, 0.2, 1.15); }
+@keyframes stick { from { transform: rotate(var(--r)) translateY(-26px) scale(1.2); opacity: 0; } }
+
+/* 벽: 작품 양쪽 */
+.wall-pins { flex: none; width: 132px; align-self: center; display: flex; flex-direction: column; gap: 0; cursor: pointer; z-index: 1; }
+.wall-pins .pin { margin-top: -10px; transition: transform 0.25s, box-shadow 0.25s; }
+.wall-pins .pin:first-child { margin-top: 0; }
+.wall-pins .pin p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.wall-pins:hover .pin:not(.add) { transform: rotate(0deg) translateY(-2px); }
+.wall-pins.left { margin-right: -6px; }
+.wall-pins.right { margin-left: -6px; }
+.pin.add { background: none; box-shadow: none; padding: 0; margin-top: 10px !important; }
+.pin.add::before { display: none; }
+.pin.add button {
+  width: 100%; padding: 14px 8px; border: 1.5px dashed rgba(246, 226, 127, 0.45); background: rgba(246, 226, 127, 0.04);
+  color: rgba(246, 226, 127, 0.8); font: 400 1.2rem/1.1 "Nanum Pen Script", var(--sans); transform: rotate(1.5deg); transition: background 0.2s, color 0.2s;
+}
+.wall-pins:hover .pin.add button { background: rgba(246, 226, 127, 0.14); color: #f6e27f; }
+
+/* 크게 보기: 메모판 */
+.talk { margin-top: 30px; padding-top: 20px; border-top: 1px dashed var(--line); }
+.talk-head { display: flex; justify-content: space-between; align-items: baseline; font: 500 0.72rem/1 var(--mono); letter-spacing: 0.06em; color: var(--ink-faint); }
+.talk-head b { font-weight: 400; color: var(--lamp); }
+.talk-pins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; margin: 22px 0 0; padding: 0; }
+.talk-pins .pin { min-height: 92px; }
+.talk-empty { grid-column: 1 / -1; list-style: none; font-size: 0.86rem; color: var(--ink-faint); }
+.talk-form { margin-top: 26px; display: grid; gap: 10px; }
+.talk-form textarea {
+  font: 400 1.35rem/1.2 "Nanum Pen Script", var(--sans); color: #2b2618; background: #f6e27f; border: 0; border-radius: 0;
+  padding: 14px 14px 12px; resize: vertical; min-height: 96px; transform: rotate(-0.6deg);
+  box-shadow: 0 12px 18px -10px rgba(0, 0, 0, 0.7);
+}
+.talk-form textarea::placeholder { color: rgba(43, 38, 24, 0.45); }
+.talk-form textarea:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+.talk-row { display: flex; gap: 8px; }
+.talk-row input { flex: 1; min-width: 0; font: 400 0.9rem/1.4 var(--sans); color: var(--ink); background: var(--wall); border: 1px solid var(--line); border-radius: 0; padding: 0.6em 0.75em; }
+.talk-row button { flex: none; padding: 0.6em 1.2em; background: none; border: 1px solid var(--lamp); color: var(--lamp); font-size: 0.9rem; }
+.talk-row button:hover:not(:disabled) { background: var(--lamp); color: #1a1917; }
+.talk-row button:disabled { opacity: 0.5; }
+.talk-msg { font-size: 0.82rem; color: var(--red); }
+
+@media (max-width: 820px), (max-height: 520px) {
+  .piece { flex-wrap: wrap; flex-direction: row; }
+  .piece .frame { order: 0; }
+  .wall-pins { order: 1; flex-direction: row; flex-wrap: wrap; width: 100%; gap: 12px 10px; align-self: stretch; margin: 6px 0 0 !important; }
+  .wall-pins.right { order: 2; }
+  .wall-pins .pin, .wall-pins .pin:first-child { margin-top: 0; width: calc(50% - 5px); }
+  .wall-pins .pin.add { margin-top: 0 !important; }
+  .piece .label { order: 3; }
+}

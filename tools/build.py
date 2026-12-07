@@ -364,7 +364,7 @@ def youtube_id(url: str) -> str:
 
 FONTS = (
     "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500"
-    "&family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Noto+Serif+KR:wght@300;400;600&display=swap"
+    "&family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Noto+Serif+KR:wght@300;400;600&family=Nanum+Pen+Script&display=swap"
 )
 
 
@@ -733,6 +733,7 @@ def build_admin_page(built: list) -> None:
                 "slug": slug,
                 "title": info.get("title") or slug,
                 "works": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works if not w.get("novote")],
+                "all": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or ""} for w in works],
             }
             for slug, info, _rooms, _greetings, works in built
         ],

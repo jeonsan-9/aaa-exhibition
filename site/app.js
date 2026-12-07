@@ -280,6 +280,79 @@
         send.disabled = false;
       });
     }
+
+    /* 작품 포스트잇: 벽에는 작품 양쪽에 몇 장씩, 크게 보기에서는 전부 + 붙이기 */
+    {
+      const MAX_SIDE = 3;
+      const COLORS = ['#f6e27f', '#f7b9c6', '#bfe6cb', '#bcd7f3', '#f5c993'];
+      const hue = (id) => COLORS[(id * 7) % COLORS.length];
+      const tilt = (id) => ((((id * 37) % 9) - 4) * 0.75).toFixed(2);
+      const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()}`; };
+      const byWork = new Map(works.map((w) => [w.id, []]));
+      let talkOn = false, myName = '';
+      try { myName = localStorage.getItem('aaa-name') || ''; } catch (_) { /* 무시 */ }
+      const noteHtml = (c, cls = '') => `<li class="pin ${cls}" style="--n:${hue(c.id)};--r:${tilt(c.id)}deg"><p>${esc(c.text).replace(/\n/g, '<br>')}</p><span>${esc(c.name)}${c.at ? ' · ' + when(c.at) : ''}</span></li>`;
+
+      const paintWall = (w) => {
+        const p = pieces[byId.get(w.id)];
+        if (!p) return;
+        $$('.wall-pins', p).forEach((el) => el.remove());
+        const list = byWork.get(w.id) || [];
+        const left = [], right = [];
+        list.slice(0, MAX_SIDE * 2).forEach((c, k) => (k % 2 ? left : right).push(c));
+        const more = list.length - left.length - right.length;
+        const side = (arr, cls, extra) => `<ul class="wall-pins ${cls}" aria-hidden="true">${arr.map((c) => noteHtml(c)).join('')}${extra}</ul>`;
+        const add = `<li class="pin add"><button type="button" tabindex="-1">${list.length ? (more > 0 ? `+${more}장 더 보기` : '나도 붙이기') : '포스트잇<br>붙이기 +'}</button></li>`;
+        $('.frame', p).insertAdjacentHTML('beforebegin', left.length ? side(left, 'left', '') : '');
+        $('.frame', p).insertAdjacentHTML('afterend', side(right, 'right', add));
+        $$('.wall-pins', p).forEach((el) => el.addEventListener('click', () => open(byId.get(w.id))));
+      };
+
+      const board = document.createElement('section');
+      board.className = 'talk';
+      board.innerHTML = '<h3 class="talk-head"><span>포스트잇</span><b></b></h3><ul class="talk-pins"></ul>'
+        + '<form class="talk-form"><textarea name="text" rows="3" maxlength="300" placeholder="이 작품에 한마디 붙이기" required></textarea>'
+        + '<div class="talk-row"><input name="name" maxlength="20" placeholder="이름 (비우면 익명)" autocomplete="nickname"><button type="submit">붙이기</button></div>'
+        + '<p class="talk-msg" hidden></p></form>';
+      const bPins = $('.talk-pins', board), bCount = $('.talk-head b', board), tForm = $('.talk-form', board), tMsg = $('.talk-msg', board);
+      tForm.elements.name.value = myName;
+      const paintBoard = (fresh) => {
+        if (!talkOn) return;
+        const list = byWork.get(works[vi].id) || [];
+        vText.appendChild(board);
+        bCount.textContent = list.length ? `${list.length}장` : '';
+        bPins.innerHTML = list.length ? list.map((c, k) => noteHtml(c, fresh && k === 0 ? 'new' : '')).join('')
+          : '<li class="talk-empty">아직 붙은 포스트잇이 없습니다. 첫 장을 붙여 주세요.</li>';
+      };
+      const prevShow = onShow;
+      onShow = () => { prevShow(); tMsg.hidden = true; paintBoard(false); };
+
+      tForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = tForm.elements.text.value.trim();
+        if (!text) return tForm.elements.text.focus();
+        const name = tForm.elements.name.value.trim();
+        try { localStorage.setItem('aaa-name', name); } catch (_) { /* 무시 */ }
+        const send = $('button', tForm), w = works[vi];
+        send.disabled = true; tMsg.hidden = true;
+        try {
+          const res = await call('/comments', post({ work: w.id, name, text }));
+          byWork.get(w.id).unshift(res.item);
+          tForm.elements.text.value = '';
+          paintWall(w);
+          if (works[vi] === w) paintBoard(true);
+        } catch (err) { tMsg.textContent = err.message; tMsg.hidden = false; }
+        send.disabled = false;
+      });
+
+      call(`/comments?ex=${encodeURIComponent(EX)}`).then((res) => {
+        for (const c of res.items) if (byWork.has(c.work)) byWork.get(c.work).push(c);
+        talkOn = true;
+        works.forEach(paintWall);
+        layout();
+        if (viewer.open) paintBoard(false);
+      }).catch(() => { /* 서버에 댓글 기능이 없으면 아무것도 보이지 않는다 */ });
+    }
   }
 
   /* ── 주소에 #w-07 이 있으면 그 작품부터 ── */

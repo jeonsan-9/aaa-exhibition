@@ -90,10 +90,12 @@
     </table></div>
     <h2 class="sec">방명록</h2>
     <ul class="notes" id="notes"></ul>
+    <h2 class="sec" id="talkhead" hidden>작품 포스트잇</h2>
+    <ul class="notes" id="talk" hidden></ul>
 
     <div class="danger-zone">
       <h2>이 전시 지우기</h2>
-      <p>위에서 고른 전시를 사이트에서 내립니다. 올렸던 zip 도 함께 지워져 되돌릴 수 없으니, 원본은 따로 보관해 두세요. 받은 표와 방명록은 남아 있습니다.</p>
+      <p>위에서 고른 전시를 사이트에서 내립니다. 올렸던 zip 도 함께 지워져 되돌릴 수 없으니, 원본은 따로 보관해 두세요. 받은 표, 방명록, 포스트잇은 남아 있습니다.</p>
       <p>지우려면 전시 이름 <b id="delname"></b> 을 그대로 적어 주세요.</p>
       <div class="row"><input id="delconfirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="del" disabled>지우기</button></div>
       <p id="delmsg" role="status"></p>
@@ -151,6 +153,15 @@
     $("notes").innerHTML = data.guestbook.length
       ? data.guestbook.map((g) => `<li><p>${esc(g.text).replace(/\n/g, "<br>")}</p><span><b>${esc(g.name)}</b> · ${new Date(g.at).toLocaleString("ko-KR")}</span><button type="button" data-del="${g.id}">지우기</button></li>`).join("")
       : '<li class="empty" style="background:none;padding:0">아직 글이 없습니다.</li>';
+    const talk = data.comments;
+    $("talkhead").hidden = $("talk").hidden = !Array.isArray(talk);
+    if (Array.isArray(talk)) {
+      const all = conf.exhibitions.find((x) => x.slug === $("ex").value);
+      const names = new Map((all.all || all.works).map((w) => [w.id, `No. ${pad(w.n)} ${w.title} — ${w.author}`]));
+      $("talk").innerHTML = talk.length
+        ? talk.map((c) => `<li><p>${esc(c.text).replace(/\n/g, "<br>")}</p><span><b>${esc(c.name)}</b> · ${esc(names.get(c.work) || "지금 전시에 없는 작품")} · ${new Date(c.at).toLocaleString("ko-KR")}</span><button type="button" data-del-talk="${c.id}">지우기</button></li>`).join("")
+        : '<li class="empty" style="background:none;padding:0">아직 붙은 포스트잇이 없습니다.</li>';
+    }
     $("delname").textContent = $("ex").value;
     $("delconfirm").value = ""; $("del").disabled = true; $("delmsg").textContent = ""; $("delmsg").className = "";
     $("out").hidden = false;
@@ -181,6 +192,11 @@
     const b = e.target.closest("button[data-del]");
     if (!b) return;
     try { await call(`/guestbook?ex=${encodeURIComponent($("ex").value)}&id=${b.dataset.del}`, { method: "DELETE" }); await load(); } catch (err) { note(err.message); }
+  });
+  $("talk").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-del-talk]");
+    if (!b) return;
+    try { await call(`/comments?ex=${encodeURIComponent($("ex").value)}&id=${b.dataset.delTalk}`, { method: "DELETE" }); await load(); } catch (err) { note(err.message); }
   });
   $("delconfirm").addEventListener("input", () => { $("del").disabled = $("delconfirm").value.trim() !== $("ex").value; });
   $("del").addEventListener("click", async () => {
