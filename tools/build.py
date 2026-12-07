@@ -697,6 +697,18 @@ def render_home(built: list) -> str:
     )
 
 
+def bust_links() -> None:
+    """GitHub Pages 는 페이지를 10분쯤 캐시한다. 사이트 안 링크에 빌드 번호를 붙여
+    관리 페이지·첫 화면으로 옮겨 갈 때는 늘 새로 만든 페이지를 받게 한다."""
+    v = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
+    pat = re.compile(r'href="((?:\.\./)*(?:admin/|upload/)?|\./)"')
+    for f in DIST.rglob("*.html"):
+        text = f.read_text(encoding="utf-8")
+        new = pat.sub(lambda m: f'href="{m.group(1) or "./"}?v={v}"', text)
+        if new != text:
+            f.write_text(new, encoding="utf-8")
+
+
 def upload_url() -> str:
     """config.json 의 upload_url (올리기 서버 주소). 없으면 빈 문자열."""
     try:
@@ -838,6 +850,7 @@ def main() -> int:
     latest = built[0][0]
     (DIST / "index.html").write_text(render_home(built), encoding="utf-8")
     (DIST / ".nojekyll").write_text("")
+    bust_links()
     print(f"\n완료: 전시 {len(built)}개 → dist/  (첫 화면: {latest})")
     if warnings:
         print(f"확인할 것 {len(warnings)}건:")
