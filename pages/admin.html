@@ -10,18 +10,18 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Noto+Serif+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 <style>
-  .ad { min-height: 100vh; padding-bottom: 96px; }
-  .ad-top { padding-block: 28px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.04em; color: var(--ink-dim); }
-  .ad-top a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .mgr { min-height: 100vh; padding-bottom: 96px; }
+  .mgr-top { padding-block: 28px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.04em; color: var(--ink-dim); }
+  .mgr-top a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
   .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-top: 6px; }
   .tabs a { padding: 0.75em 1.2em; text-decoration: none; color: var(--ink-dim); font-size: 0.92rem; border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; }
   .tabs a:hover { color: var(--ink); }
   .tabs a[aria-current] { color: var(--ink); border-color: var(--line); background: var(--wall); border-bottom: 1px solid var(--wall); }
-  .ad-top a:hover { color: var(--ink); }
+  .mgr-top a:hover { color: var(--ink); }
   .home { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.55em 1.05em; border: 1px solid var(--line) !important; font-family: var(--sans); font-size: 0.86rem; letter-spacing: 0; color: var(--ink); }
   .home:hover { border-color: var(--lamp) !important; color: var(--lamp); }
 
-  .ad h1 { font: 600 clamp(1.9rem, 5vw, 3rem)/1.2 var(--serif); padding-block: clamp(20px, 5vh, 48px) 28px; }
+  .mgr h1 { font: 600 clamp(1.9rem, 5vw, 3rem)/1.2 var(--serif); padding-block: clamp(20px, 5vh, 48px) 28px; }
   .gate { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 22px; background: var(--paper); color: var(--paper-ink); max-width: 720px; }
   .gate label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 500; flex: 1 1 180px; }
   .gate select, .gate input { font: 400 1rem/1.4 var(--sans); color: inherit; background: #f4efe3; border: 1px solid #b9b19f; border-radius: 0; padding: 0.65em 0.75em; width: 100%; }
@@ -65,8 +65,8 @@
 </style>
 </head>
 <body>
-<div class="app ad"><div class="in">
-  <header class="ad-top"><span>AAA 천체사진전 · 관리 페이지</span><a class="home" href="../">← 전시 홈으로</a></header>
+<div class="app mgr"><div class="in">
+  <header class="mgr-top"><span>AAA 천체사진전 · 관리 페이지</span><a class="home" href="../">← 전시 홈으로</a></header>
   <nav class="tabs" aria-label="관리 메뉴"><a href="../admin/" aria-current="page">투표 결과 · 방명록</a><a href="../upload/">전시 올리기</a></nav>
   <h1>투표 결과와 방명록</h1>
   <form class="gate" id="gate">
