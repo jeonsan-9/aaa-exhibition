@@ -18,6 +18,9 @@
   .tabs a:hover { color: var(--ink); }
   .tabs a[aria-current] { color: var(--ink); border-color: var(--line); background: var(--wall); border-bottom: 1px solid var(--wall); }
   .up-top a:hover { color: var(--ink); border-color: var(--ink-dim); }
+  .home { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.55em 1.05em; border: 1px solid var(--line) !important; font-family: var(--sans); font-size: 0.86rem; letter-spacing: 0; color: var(--ink); }
+  .home:hover { border-color: var(--lamp) !important; color: var(--lamp); }
+
   .up-head { padding-block: clamp(28px, 7vh, 72px) clamp(32px, 6vh, 56px); max-width: 720px; }
   .up-head h1 { font: 600 clamp(2rem, 5.4vw, 3.4rem)/1.2 var(--serif); letter-spacing: -0.01em; }
   .up-head p { margin-top: 18px; color: var(--ink-dim); max-width: 34em; }
@@ -66,7 +69,7 @@
 </head>
 <body>
 <div class="app up">
-  <header class="in up-top"><span>AAA 천체사진전 · 관리 페이지</span><a href="../">전시 보러 가기 →</a></header>
+  <header class="in up-top"><span>AAA 천체사진전 · 관리 페이지</span><a class="home" href="../">← 전시 홈으로</a></header>
   <div class="in"><nav class="tabs" aria-label="관리 메뉴"><a href="../admin/">투표 결과 · 방명록</a><a href="../upload/" aria-current="page">전시 올리기</a></nav></div>
   <main class="in">
     <div class="up-head">

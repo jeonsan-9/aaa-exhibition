@@ -18,6 +18,9 @@
   .tabs a:hover { color: var(--ink); }
   .tabs a[aria-current] { color: var(--ink); border-color: var(--line); background: var(--wall); border-bottom: 1px solid var(--wall); }
   .ad-top a:hover { color: var(--ink); }
+  .home { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.55em 1.05em; border: 1px solid var(--line) !important; font-family: var(--sans); font-size: 0.86rem; letter-spacing: 0; color: var(--ink); }
+  .home:hover { border-color: var(--lamp) !important; color: var(--lamp); }
+
   .ad h1 { font: 600 clamp(1.9rem, 5vw, 3rem)/1.2 var(--serif); padding-block: clamp(20px, 5vh, 48px) 28px; }
   .gate { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 22px; background: var(--paper); color: var(--paper-ink); max-width: 720px; }
   .gate label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 500; flex: 1 1 180px; }
@@ -63,7 +66,7 @@
 </head>
 <body>
 <div class="app ad"><div class="in">
-  <header class="ad-top"><span>AAA 천체사진전 · 관리 페이지</span><a href="../">전시 보러 가기 →</a></header>
+  <header class="ad-top"><span>AAA 천체사진전 · 관리 페이지</span><a class="home" href="../">← 전시 홈으로</a></header>
   <nav class="tabs" aria-label="관리 메뉴"><a href="../admin/" aria-current="page">투표 결과 · 방명록</a><a href="../upload/">전시 올리기</a></nav>
   <h1>투표 결과와 방명록</h1>
   <form class="gate" id="gate">
@@ -107,7 +110,18 @@
   const note = (t) => { $("note").textContent = t || ""; };
   let pw = "", data = null, ranked = [];
 
-  $("ex").innerHTML = conf.exhibitions.map((e) => `<option value="${esc(e.slug)}">${esc(e.title)} (${esc(e.slug)})</option>`).join("");
+  const fillList = () => {
+    const keep = $("ex").value;
+    $("ex").innerHTML = conf.exhibitions.map((e) => `<option value="${esc(e.slug)}">${esc(e.title)} (${esc(e.slug)})</option>`).join("");
+    if (conf.exhibitions.some((e) => e.slug === keep)) $("ex").value = keep;
+  };
+  fillList();
+  // 페이지가 캐시되어 있어도 지금 사이트에 있는 전시 목록으로 바꾼다
+  fetch(`../exhibitions.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
+    if (!Array.isArray(list)) return;
+    conf.exhibitions = list; fillList();
+    if (pw && $("ex").value) load(); else if (!list.length) { $("out").hidden = true; note("지금 사이트에 있는 전시가 없습니다."); }
+  }).catch(() => { /* 목록을 못 읽으면 페이지에 들어 있는 목록을 쓴다 */ });
   if (!conf.url) { note("올리기 서버가 아직 연결되지 않았습니다."); $("go").disabled = true; }
   const ex = () => conf.exhibitions.find((e) => e.slug === $("ex").value);
 
@@ -175,6 +189,8 @@
     $("del").disabled = true; $("delmsg").className = ""; $("delmsg").textContent = "지우는 중…";
     try {
       await call(`/exhibition?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      conf.exhibitions = conf.exhibitions.filter((e) => e.slug !== name);
+      fillList();
       $("delmsg").className = "done";
       $("delmsg").textContent = `${name} 전시를 지웠습니다. 3분쯤 뒤에 사이트에서 사라집니다.`;
       $("delconfirm").value = "";

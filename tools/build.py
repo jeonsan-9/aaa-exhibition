@@ -646,6 +646,8 @@ def build_admin_page(built: list) -> None:
     }
     text = page.read_text(encoding="utf-8").replace("__CONFIG__", json.dumps(conf, ensure_ascii=False).replace("</", "<\\/"))
     (out / "index.html").write_text(text, encoding="utf-8")
+    # 관리 페이지가 열릴 때마다 새로 읽는 목록 (페이지가 캐시되어도 지운 전시가 남아 보이지 않게)
+    (DIST / "exhibitions.json").write_text(json.dumps(conf["exhibitions"], ensure_ascii=False), encoding="utf-8")
 
 
 def build_upload_page(existing: list[str]) -> None:
