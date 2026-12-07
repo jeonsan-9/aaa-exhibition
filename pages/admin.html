@@ -51,6 +51,14 @@
   .notes button { background: none; border: 1px solid #b9b19f; color: #6d665a; font-size: 0.78rem; padding: 0.4em 0.8em; grid-row: 1 / span 2; grid-column: 2; }
   .notes button:hover { border-color: #b3321f; color: #b3321f; }
   .empty { color: var(--ink-faint); font-size: 0.92rem; }
+  .danger-zone { margin-top: 72px; padding: 22px; border: 1px solid #5a2a22; max-width: 760px; display: grid; gap: 14px; }
+  .danger-zone h2 { font: 500 1rem/1.4 var(--serif); color: var(--ink); }
+  .danger-zone p { font-size: 0.9rem; color: var(--ink-dim); }
+  .danger-zone .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .danger-zone input { font: 400 1rem/1.4 var(--mono); color: var(--ink); background: var(--wall-deep); border: 1px solid var(--line); border-radius: 0; padding: 0.6em 0.75em; flex: 1 1 200px; min-width: 0; }
+  .danger-zone button { background: none; border: 1px solid var(--red); color: var(--red); padding: 0.7em 1.3em; }
+  .danger-zone button:disabled { opacity: 0.4; cursor: default; }
+  .danger-zone .done { color: var(--lamp); }
 </style>
 </head>
 <body>
@@ -79,6 +87,14 @@
     </table></div>
     <h2 class="sec">방명록</h2>
     <ul class="notes" id="notes"></ul>
+
+    <div class="danger-zone">
+      <h2>이 전시 지우기</h2>
+      <p>위에서 고른 전시를 사이트에서 내립니다. 올렸던 zip 도 함께 지워져 되돌릴 수 없으니, 원본은 따로 보관해 두세요. 받은 표와 방명록은 남아 있습니다.</p>
+      <p>지우려면 전시 이름 <b id="delname"></b> 을 그대로 적어 주세요.</p>
+      <div class="row"><input id="delconfirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="del" disabled>지우기</button></div>
+      <p id="delmsg" role="status"></p>
+    </div>
   </section>
 </div></div>
 <script type="application/json" id="conf">__CONFIG__</script>
@@ -121,6 +137,8 @@
     $("notes").innerHTML = data.guestbook.length
       ? data.guestbook.map((g) => `<li><p>${esc(g.text).replace(/\n/g, "<br>")}</p><span><b>${esc(g.name)}</b> · ${new Date(g.at).toLocaleString("ko-KR")}</span><button type="button" data-del="${g.id}">지우기</button></li>`).join("")
       : '<li class="empty" style="background:none;padding:0">아직 글이 없습니다.</li>';
+    $("delname").textContent = $("ex").value;
+    $("delconfirm").value = ""; $("del").disabled = true; $("delmsg").textContent = ""; $("delmsg").className = "";
     $("out").hidden = false;
   }
 
@@ -149,6 +167,18 @@
     const b = e.target.closest("button[data-del]");
     if (!b) return;
     try { await call(`/guestbook?ex=${encodeURIComponent($("ex").value)}&id=${b.dataset.del}`, { method: "DELETE" }); await load(); } catch (err) { note(err.message); }
+  });
+  $("delconfirm").addEventListener("input", () => { $("del").disabled = $("delconfirm").value.trim() !== $("ex").value; });
+  $("del").addEventListener("click", async () => {
+    const name = $("ex").value;
+    if ($("delconfirm").value.trim() !== name) return;
+    $("del").disabled = true; $("delmsg").className = ""; $("delmsg").textContent = "지우는 중…";
+    try {
+      await call(`/exhibition?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      $("delmsg").className = "done";
+      $("delmsg").textContent = `${name} 전시를 지웠습니다. 3분쯤 뒤에 사이트에서 사라집니다.`;
+      $("delconfirm").value = "";
+    } catch (e) { $("delmsg").textContent = e.message; $("del").disabled = false; }
   });
   $("csv").addEventListener("click", () => {
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;

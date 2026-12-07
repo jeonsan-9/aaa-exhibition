@@ -193,7 +193,51 @@ export default {
         return json(500, { error: "서버에서 문제가 생겼습니다. 잠시 뒤에 다시 해 주세요." });
       }
     }
-    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB });
+    // 전시 지우기 (관리 페이지). 릴리스로 올린 zip 과 레포 inbox/ 의 zip 을 모두 지우고 사이트를 다시 만든다.
+    if (url.pathname === "/exhibition" && request.method === "DELETE") {
+      if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 쓸 수 없습니다." });
+      const denied = await admin();
+      if (denied) return denied;
+      if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json(500, { error: "서버 설정이 끝나지 않았습니다. 관리자에게 알려 주세요." });
+      const name = (url.searchParams.get("name") || "").trim();
+      if (!/^[0-9A-Za-z가-힣_-]{1,40}$/.test(name) || RESERVED.includes(name.toLowerCase())) return json(400, { error: "전시 이름이 올바르지 않습니다." });
+      const repo = env.GITHUB_REPO, branch = env.GITHUB_BRANCH || "main";
+      const gh = (path, init = {}) => fetch("https://api.github.com" + path, {
+        ...init,
+        headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aaa-exhibition-uploader", ...(init.headers || {}) },
+      });
+      const bad = async (step, res) => {
+        console.log("github error", step, res.status, (await res.text()).slice(0, 300));
+        return json(502, { error: `GitHub 에서 지우다 실패했습니다 (${step}, ${res.status}). 관리자에게 알려 주세요.` });
+      };
+      const removed = [];
+      const rel = await gh(`/repos/${repo}/releases/tags/${encodeURIComponent(name)}`);
+      if (rel.ok) {
+        const r = await rel.json();
+        const del = await gh(`/repos/${repo}/releases/${r.id}`, { method: "DELETE" });
+        if (!del.ok && del.status !== 404) return bad("릴리스 지우기", del);
+        removed.push("release");
+      } else if (rel.status !== 404) return bad("릴리스 찾기", rel);
+      const tag = await gh(`/repos/${repo}/git/refs/tags/${encodeURIComponent(name)}`, { method: "DELETE" });
+      if (tag.ok) removed.push("tag");
+      const path = `inbox/${encodeURIComponent(name)}.zip`;
+      const file = await gh(`/repos/${repo}/contents/${path}?ref=${branch}`);
+      if (file.ok) {
+        const f = await file.json();
+        const del = await gh(`/repos/${repo}/contents/${path}`, {
+          method: "DELETE",
+          body: JSON.stringify({ message: `${name} 전시 지우기 (관리 페이지)`, sha: f.sha, branch }),
+        });
+        if (!del.ok) return bad("파일 지우기", del);
+        removed.push("inbox");
+      } else if (file.status !== 404) return bad("파일 찾기", file);
+      if (!removed.includes("release") && !removed.includes("inbox")) return json(404, { error: `'${name}' 전시를 찾지 못했습니다.` });
+      const kick = await gh(`/repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, { method: "POST", body: JSON.stringify({ ref: branch }) });
+      if (!kick.ok) return bad("사이트 다시 만들기", kick);
+      return json(200, { ok: true, name, removed });
+    }
+
+    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB, delete: true });
     if (request.method !== "PUT") return json(405, { error: "지원하지 않는 요청입니다." });
     if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 올릴 수 없습니다." });
     if (!env.UPLOAD_PASSWORD || !env.GITHUB_TOKEN || !env.GITHUB_REPO) {
