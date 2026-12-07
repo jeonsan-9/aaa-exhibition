@@ -122,19 +122,56 @@
     tabs.forEach((o) => { o.setAttribute('aria-selected', String(o === t)); $('#' + o.getAttribute('aria-controls')).hidden = o !== t; });
   }));
 
-  /* ── 음악: 사이트에서는 작은 플레이어, 임베드가 막힌 곳에서는 유튜브 새 창 ── */
+  /* ── 음악: 전시에 들어오면 바로 틀고, 원하는 사람만 끈다 ──
+     브라우저는 소리 있는 자동재생을 막을 때가 많아서, 막히면 첫 클릭·터치·키 입력 때 바로 튼다.
+     한 번 끄면 이 기기에서는 다시 켤 때까지 자동으로 틀지 않는다. */
   const bgm = $('.bgm'), dock = $('.bgm-dock');
   if (bgm && $('.app').dataset.embed === 'on') {
-    const label = $('span', bgm);
-    const stop = () => { dock.hidden = true; dock.innerHTML = ''; bgm.classList.remove('on'); label.textContent = '음악 켜기'; };
-    bgm.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (!dock.hidden) return stop();
-      const id = bgm.dataset.yt;
-      dock.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}" title="전시 음악" allow="autoplay; encrypted-media"></iframe><button type="button">음악 끄기</button>`;
-      $('button', dock).addEventListener('click', stop);
-      dock.hidden = false; bgm.classList.add('on'); label.textContent = '음악 끄기';
+    const id = bgm.dataset.yt, label = $('span', bgm);
+    const OFF = 'aaa-bgm-off';
+    let playing = false, wanted = false;
+    let off = false;
+    try { off = localStorage.getItem(OFF) === '1'; } catch (_) { /* 무시 */ }
+    const pill = document.createElement('button');
+    pill.type = 'button'; pill.className = 'bgm-pill'; pill.hidden = true;
+    document.body.appendChild(pill);
+    const paint = () => {
+      bgm.classList.toggle('on', wanted); label.textContent = wanted ? '음악 끄기' : '음악 켜기';
+      pill.hidden = false; pill.classList.toggle('on', wanted);
+      pill.innerHTML = wanted ? (playing ? '<i></i>음악 끄기' : '<i></i>화면을 누르면 음악이 나와요 · 끄기') : '♪ 음악 켜기';
+    };
+    const mount = () => {
+      dock.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" title="전시 음악" allow="autoplay; encrypted-media"></iframe>`;
+      const f = $('iframe', dock);
+      f.addEventListener('load', () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch (_) { /* 무시 */ } });
+      dock.hidden = false;
+    };
+    addEventListener('message', (e) => {
+      if (!/youtube/.test(e.origin)) return;
+      let d; try { d = JSON.parse(e.data); } catch (_) { return; }
+      const st = d && d.info && d.info.playerState;
+      if (st === undefined) return;
+      const now = st === 1 || st === 3;
+      if (now !== playing) { playing = now; if (wanted) paint(); }
     });
+    const start = () => { wanted = true; playing = false; mount(); paint(); try { localStorage.removeItem(OFF); } catch (_) { /* 무시 */ } };
+    const stop = () => {
+      wanted = false; playing = false; dock.hidden = true; dock.innerHTML = ''; paint();
+      try { localStorage.setItem(OFF, '1'); } catch (_) { /* 무시 */ }
+    };
+    const toggle = (e) => { if (e) e.preventDefault(); wanted ? stop() : start(); };
+    bgm.addEventListener('click', toggle);
+    pill.addEventListener('click', toggle);
+    // 첫 손길: 자동재생이 막혀 있었다면 이때 다시 튼다 (사용자 동작 안에서 만든 플레이어는 소리와 함께 재생된다)
+    const kick = (e) => {
+      if (e.target.closest && e.target.closest('.bgm, .bgm-pill')) return;
+      if (wanted && !playing) mount();
+      ['pointerdown', 'keydown'].forEach((t) => removeEventListener(t, kick, true));
+    };
+    if (!off) {
+      wanted = true; mount(); paint();
+      ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, kick, true));
+    } else paint();
   }
 
   /* ── 투표 · 방명록: 올리기 서버가 연결된 사이트에서만 ── */
@@ -353,6 +390,13 @@
         if (viewer.open) paintBoard(false);
       }).catch(() => { /* 서버에 댓글 기능이 없으면 아무것도 보이지 않는다 */ });
     }
+
+    /* 조회수: 이 브라우저 창에서 전시 한 번, 작품마다 한 번씩만 센다 */
+    const once = (k) => { try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); } catch (_) { /* 무시 */ } return true; };
+    const hit = (body) => fetch(API + '/hit', { ...post(body), keepalive: true }).catch(() => {});
+    if (once('aaa-seen-' + EX)) hit({ voter });
+    const prevHit = onShow;
+    onShow = () => { prevHit(); const w = works[vi]; if (once(`aaa-seen-${EX}-${w.id}`)) hit({ work: w.id }); };
   }
 
   /* ── 주소에 #w-07 이 있으면 그 작품부터 ── */

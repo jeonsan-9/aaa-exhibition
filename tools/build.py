@@ -733,7 +733,7 @@ def build_admin_page(built: list) -> None:
                 "slug": slug,
                 "title": info.get("title") or slug,
                 "works": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works if not w.get("novote")],
-                "all": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or ""} for w in works],
+                "all": [{"id": w["id"], "n": w["n"], "title": w.get("title") or "무제", "author": w.get("author") or "", "section": w.get("section") or DEFAULT_SECTION} for w in works],
             }
             for slug, info, _rooms, _greetings, works in built
         ],

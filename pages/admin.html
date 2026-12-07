@@ -54,6 +54,10 @@
   .notes button { background: none; border: 1px solid #b9b19f; color: #6d665a; font-size: 0.78rem; padding: 0.4em 0.8em; grid-row: 1 / span 2; grid-column: 2; }
   .notes button:hover { border-color: #b3321f; color: #b3321f; }
   .empty { color: var(--ink-faint); font-size: 0.92rem; }
+  .days { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin: 18px 0 8px; }
+  .days div { flex: 1; max-width: 46px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-family: var(--mono); font-size: 0.66rem; color: var(--ink-faint); }
+  .days i { width: 100%; min-height: 2px; background: var(--lamp); opacity: 0.8; }
+  .days b { font-weight: 400; color: var(--ink-dim); order: -1; }
   .danger-zone { margin-top: 72px; padding: 22px; border: 1px solid #5a2a22; max-width: 760px; display: grid; gap: 14px; }
   .danger-zone h2 { font: 500 1rem/1.4 var(--serif); color: var(--ink); }
   .danger-zone p { font-size: 0.9rem; color: var(--ink-dim); }
@@ -88,6 +92,15 @@
       <thead><tr><th>순위</th><th>표</th><th></th><th>작품</th><th>이름</th><th>전시실</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
+    <section id="views" hidden>
+      <h2 class="sec">조회수</h2>
+      <div class="sum" id="vsum"></div>
+      <div class="days" id="vdays"></div>
+      <div class="wrap"><table>
+        <thead><tr><th>순위</th><th>크게 본 횟수</th><th></th><th>작품</th><th>이름</th><th>전시실</th></tr></thead>
+        <tbody id="vrows"></tbody>
+      </table></div>
+    </section>
     <h2 class="sec">방명록</h2>
     <ul class="notes" id="notes"></ul>
     <h2 class="sec" id="talkhead" hidden>작품 포스트잇</h2>
@@ -153,6 +166,23 @@
     $("notes").innerHTML = data.guestbook.length
       ? data.guestbook.map((g) => `<li><p>${esc(g.text).replace(/\n/g, "<br>")}</p><span><b>${esc(g.name)}</b> · ${new Date(g.at).toLocaleString("ko-KR")}</span><button type="button" data-del="${g.id}">지우기</button></li>`).join("")
       : '<li class="empty" style="background:none;padding:0">아직 글이 없습니다.</li>';
+    const v = data.views;
+    $("views").hidden = !v;
+    if (v) {
+      const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      $("vsum").innerHTML = `<div><b>${v.visits}</b>전시 방문 수</div><div><b>${v.people}</b>방문한 사람 (기기 기준)</div>`
+        + `<div><b>${v.days[today] || 0}</b>오늘 방문</div><div><b>${Object.values(v.works).reduce((a, b) => a + b, 0)}</b>작품 크게 보기</div>`;
+      const days = Object.keys(v.days).sort().slice(-14);
+      const dmax = Math.max(1, ...days.map((d) => v.days[d]));
+      $("vdays").innerHTML = days.length ? days.map((d) => `<div title="${d}: 방문 ${v.days[d]}, 사람 ${v.people_days[d] || 0}"><i style="height:${(v.days[d] / dmax) * 100}%"></i><b>${v.days[d]}</b><span>${+d.slice(5, 7)}.${+d.slice(8)}</span></div>`).join("") : "";
+      const all = (conf.exhibitions.find((x) => x.slug === $("ex").value) || {});
+      const list = (all.all || all.works || []).map((w) => ({ ...w, views: v.works[w.id] || 0 })).sort((a, b) => b.views - a.views || a.n - b.n);
+      const vtop = Math.max(1, ...list.map((w) => w.views));
+      const sec = new Map((all.works || []).map((w) => [w.id, w.section]));
+      $("vrows").innerHTML = list.map((w, i) => `<tr class="${w.views ? "" : "zero"}"><td class="rank">${w.views ? i + 1 : "–"}</td><td class="votes">${w.views}</td>`
+        + `<td class="barcell"><div class="barline" style="width:${(w.views / vtop) * 100}%"></div></td>`
+        + `<td>${esc(w.title)}<small>No. ${pad(w.n)}</small></td><td>${esc(w.author)}</td><td>${esc(sec.get(w.id) || w.section || "특별 참가")}</td></tr>`).join("");
+    }
     const talk = data.comments;
     $("talkhead").hidden = $("talk").hidden = !Array.isArray(talk);
     if (Array.isArray(talk)) {

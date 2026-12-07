@@ -61,6 +61,8 @@ async function db(env) {
       env.DB.prepare("CREATE TABLE IF NOT EXISTS guestbook (id INTEGER PRIMARY KEY AUTOINCREMENT, ex TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, ex TEXT NOT NULL, work TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)"),
       env.DB.prepare("CREATE INDEX IF NOT EXISTS comments_work ON comments (ex, work)"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS views (ex TEXT NOT NULL, work TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ex, work, day))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS visitors (ex TEXT NOT NULL, voter TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (ex, voter, day))"),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
     ]);
     ready = true;
@@ -147,6 +149,18 @@ async function api(request, env, url, json, admin) {
     return json(200, { ok: true, item: { id: r.meta.last_row_id, name, text, at: now } });
   }
 
+  // 조회수: 전시 방문(work 없음)과 작품 크게 보기. 같은 사람의 새로고침은 브라우저가 걸러서 보낸다.
+  if (url.pathname === "/hit" && method === "POST") {
+    const work = body.work ? String(body.work) : "";
+    if (work && !WORK_RE.test(work)) return json(400, { error: "작품이 올바르지 않습니다." });
+    const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10); // 한국 날짜
+    const stmts = [d.prepare("INSERT INTO views (ex, work, day, n) VALUES (?, ?, ?, 1) ON CONFLICT (ex, work, day) DO UPDATE SET n = n + 1").bind(ex, work, day)];
+    const voter = String(body.voter || "");
+    if (!work && VOTER_RE.test(voter)) stmts.push(d.prepare("INSERT OR IGNORE INTO visitors (ex, voter, day) VALUES (?, ?, ?)").bind(ex, voter, day));
+    await d.batch(stmts);
+    return json(200, { ok: true });
+  }
+
   // 아래부터는 집행부(비밀번호)만
   const denied = await admin();
   if (denied) return denied;
@@ -159,7 +173,15 @@ async function api(request, env, url, json, admin) {
     }
     const notes = await d.prepare("SELECT id, name, text, at FROM guestbook WHERE ex = ? ORDER BY id DESC").bind(ex).all();
     const talk = await d.prepare("SELECT id, work, name, text, at FROM comments WHERE ex = ? ORDER BY id DESC").bind(ex).all();
-    return json(200, { ok: true, max: picksMax, closed: await closed(), ballots: rows.results.length, counts, busiest: Math.max(0, ...Object.values(places)), guestbook: notes.results, comments: talk.results });
+    const vrows = await d.prepare("SELECT work, day, n FROM views WHERE ex = ?").bind(ex).all();
+    const people = await d.prepare("SELECT COUNT(DISTINCT voter) AS n FROM visitors WHERE ex = ?").bind(ex).first();
+    const daily = await d.prepare("SELECT day, COUNT(*) AS n FROM visitors WHERE ex = ? GROUP BY day").bind(ex).all();
+    const views = { visits: 0, people: people.n, days: {}, people_days: Object.fromEntries(daily.results.map((r) => [r.day, r.n])), works: {} };
+    for (const r of vrows.results) {
+      if (r.work) views.works[r.work] = (views.works[r.work] || 0) + r.n;
+      else { views.visits += r.n; views.days[r.day] = r.n; }
+    }
+    return json(200, { ok: true, max: picksMax, closed: await closed(), ballots: rows.results.length, counts, busiest: Math.max(0, ...Object.values(places)), guestbook: notes.results, comments: talk.results, views });
   }
   if (url.pathname === "/settings" && method === "POST") {
     if (body.closed) await d.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES (?, '1')").bind("closed:" + ex).run();
@@ -215,7 +237,7 @@ export default {
       return null;
     };
 
-    if (["/vote", "/votes", "/guestbook", "/comments", "/results", "/settings"].includes(url.pathname)) {
+    if (["/vote", "/votes", "/guestbook", "/comments", "/hit", "/results", "/settings"].includes(url.pathname)) {
       if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 쓸 수 없습니다." });
       try {
         return await api(request, env, url, json, admin);
@@ -268,7 +290,7 @@ export default {
       return json(200, { ok: true, name, removed });
     }
 
-    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB, comments: !!env.DB, delete: true });
+    if (request.method === "GET") return json(200, { ok: true, service: "aaa-exhibition-uploader", votes: !!env.DB, comments: !!env.DB, views: !!env.DB, delete: true });
     if (request.method !== "PUT") return json(405, { error: "지원하지 않는 요청입니다." });
     if (allowed.length && origin && !allowed.includes(origin)) return json(403, { error: "이 사이트에서는 올릴 수 없습니다." });
     if (!env.UPLOAD_PASSWORD || !env.GITHUB_TOKEN || !env.GITHUB_REPO) {
