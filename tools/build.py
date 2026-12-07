@@ -12,7 +12,7 @@ zip(사진 + 작품목록) 을 읽어서 전시 사이트(dist/)를 만든다.
 
 만드는 곳
   dist/<이름>/index.html   전시 한 개
-  dist/index.html          가장 최근 전시로 이동
+  dist/index.html          첫 화면(동아리 소개, 이번 전시, 지난 전시)
 """
 from __future__ import annotations
 
@@ -368,6 +368,21 @@ FONTS = (
 )
 
 
+def pick_cover(info: dict, works: list[dict]) -> dict:
+    cover = works[0]
+    want = info.get("cover", "")
+    for w in works:
+        if want and (key(want) in (key(w["path"].name), key(w["path"].stem)) or key(want) == key(w.get("title", "")) or want.strip().lstrip("0") == str(w["n"])):
+            cover = w
+    return cover
+
+
+def split_title(title: str) -> tuple[str, str]:
+    """한 줄로 쪼갠 제목: "2026년 1학기 AAA 천체사진전" → 작은 줄 + 큰 줄"""
+    m = re.match(r"^(.*?)\s*((?:천체\s*)?사진전.*)$", title)
+    return (m.group(1), m.group(2)) if m and m.group(1) else ("", title)
+
+
 def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: list[dict], others: list[tuple[str, str]]) -> str:
     title = info.get("title") or f"{slug} 천체사진전"
     host = info.get("host") or "계명대학교 천체관측 동아리 AAA"
@@ -390,15 +405,8 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
         else:
             sections.append((name, [w]))
 
-    cover = works[0]
-    want = info.get("cover", "")
-    for w in works:
-        if want and (key(want) in (key(w["path"].name), key(w["path"].stem)) or key(want) == key(w.get("title", "")) or want.strip().lstrip("0") == str(w["n"])):
-            cover = w
-
-    # 한 줄로 쪼갠 제목: "2026년 1학기 AAA 천체사진전" → 작은 줄 + 큰 줄
-    m = re.match(r"^(.*?)\s*((?:천체\s*)?사진전.*)$", title)
-    t_small, t_big = (m.group(1), m.group(2)) if m and m.group(1) else ("", title)
+    cover = pick_cover(info, works)
+    t_small, t_big = split_title(title)
 
     facts = []
     if info.get("period"):
@@ -542,10 +550,11 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
 <!--body-->
 <div class="app" data-embed="on" data-api="{E(api)}" data-ex="{E(slug)}">
 <header class="nav">
-  <a class="nav-id" href="#top"><b>AAA</b><span>{E(term)}</span></a>
+  <a class="nav-id" href="../" title="AAA 첫 화면"><b>AAA</b><span>{E(term)}</span></a>
   <nav aria-label="전시 안내">{nav}</nav>
   <div class="nav-right">
     <button class="nav-index" type="button" data-open-index>작품 목록 <span>{len(works)}</span></button>
+    <a class="nav-upload" href="../">홈</a>
     <a class="nav-upload" href="../admin/">관리 페이지</a>
   </div>
 </header>
@@ -588,6 +597,7 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
   <div class="foot-meta">
     <p><b>{E(title)}</b><br>{E(host)}</p>
     {f'<p class="past"><span>다른 전시</span>{past}</p>' if past else ""}
+    <a class="cta" href="../">← AAA 첫 화면으로</a>
   </div>
 </div></footer>
 
@@ -616,6 +626,77 @@ def render(slug: str, info: dict, rooms: dict, greetings: list[dict], works: lis
 
 
 # ───────────────────────── 올리기 페이지 ─────────────────────────
+def render_home(built: list) -> str:
+    """사이트 첫 화면: 동아리 소개 → 이번 전시(가장 최근) → 지난 전시."""
+    def facts(info, works):
+        authors = len({w["author"] for w in works if w.get("author")})
+        out = []
+        if info.get("period"):
+            out.append(("기간", info["period"]))
+        out += [("작품", f"{len(works)}점"), ("참여", f"{authors}명")]
+        return out
+
+    slug, info, _r, _g, works = built[0]
+    title = info.get("title") or f"{slug} 천체사진전"
+    t_small, t_big = split_title(title)
+    cover = pick_cover(info, works)
+    term, edition = info.get("term") or slug, info.get("edition", "")
+    blurb = info.get("tagline") or excerpt(info.get("intro", ""), 120)
+    ar = cover["w"] / cover["h"]
+    ar = min(max(ar, 1.0), 1.7)
+    strip_works = [w for w in works if w is not cover][:6]
+    main = f"""<section class="now" id="now">
+  <div class="in">
+    <p class="label mono rise">Now showing · 이번 전시</p>
+    <div class="feature">
+      <a class="frame rise" href="{E(slug)}/" style="--ar:{ar:.4f}">
+        <div class="frame-clip"><img src="{E(slug)}/{cover['thumb']}" width="{cover['w']}" height="{cover['h']}" alt="{E(cover.get('title') or '')}"></div>
+        <figcaption class="mono"><span>{E(cover.get('title') or '')}</span><span>{E(cover.get('author') or '')}</span></figcaption>
+      </a>
+      <div class="feature-text rise">
+        <p class="edition mono">{E(term)}{f" · {E(edition)}" if edition else ""}</p>
+        <h2>{f"<small>{E(t_small)}</small>" if t_small else ""}{E(t_big)}</h2>
+        {f'<p class="tagline">{E(blurb)}</p>' if blurb else ""}
+        <dl class="facts">{"".join(f'<div><dt class="mono">{E(k)}</dt><dd>{E(v)}</dd></div>' for k, v in facts(info, works))}</dl>
+        <a class="enter" href="{E(slug)}/">전시장 들어가기 <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    {'<div class="strip rise">' + "".join(f'<a href="{E(slug)}/" aria-label="{E(w.get("title") or "")}"><img src="{E(slug)}/{w["thumb"]}" alt="" loading="lazy"></a>' for w in strip_works) + "</div>" if len(strip_works) >= 3 else ""}
+  </div>
+</section>"""
+
+    cards = []
+    for slug2, info2, _r2, _g2, works2 in built[1:]:
+        c = pick_cover(info2, works2)
+        t2 = info2.get("title") or slug2
+        ed = info2.get("edition", "")
+        cards.append(f"""<a class="card rise" href="{E(slug2)}/">
+        <div class="pic"><img src="{E(slug2)}/{c['thumb']}" alt="" loading="lazy"></div>
+        <p class="meta mono"><span>{E(info2.get("term") or slug2)}</span><span>{E(ed)}</span></p>
+        <h3>{E(t2)}</h3>
+        <p>작품 {len(works2)}점 · {len({w["author"] for w in works2 if w.get("author")})}명 참여</p>
+        <span class="go mono">다시 보기 →</span>
+      </a>""")
+    past = ""
+    if cards:
+        past = f"""<section class="archive" id="archive">
+  <div class="in">
+    <p class="label past mono rise">Archive · 지난 전시</p>
+    <div class="cards">
+      {"".join(cards)}
+    </div>
+  </div>
+</section>"""
+    page = (ROOT / "pages" / "home.html").read_text(encoding="utf-8")
+    return (
+        page.replace("__FONTS__", E(FONTS))
+        .replace("__OG_IMAGE__", f'<meta property="og:image" content="{E(slug)}/{cover["thumb"]}">')
+        .replace("__NAV_PAST__", '<a class="opt" href="#archive">지난 전시</a>' if cards else "")
+        .replace("__MAIN__", main)
+        .replace("__PAST__", past)
+    )
+
+
 def upload_url() -> str:
     """config.json 의 upload_url (올리기 서버 주소). 없으면 빈 문자열."""
     try:
@@ -755,11 +836,7 @@ def main() -> int:
         others = [t for t in titles if t[0] != slug]
         (DIST / slug / "index.html").write_text(render(slug, info, rooms, greetings, works, others), encoding="utf-8")
     latest = built[0][0]
-    (DIST / "index.html").write_text(
-        f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>AAA 천체사진전</title>'
-        f'<meta http-equiv="refresh" content="0; url={latest}/"><a href="{latest}/">전시로 이동</a></html>',
-        encoding="utf-8",
-    )
+    (DIST / "index.html").write_text(render_home(built), encoding="utf-8")
     (DIST / ".nojekyll").write_text("")
     print(f"\n완료: 전시 {len(built)}개 → dist/  (첫 화면: {latest})")
     if warnings:

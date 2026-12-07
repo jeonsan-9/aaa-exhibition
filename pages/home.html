@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>계명대학교 AAA</title>
+<meta name="description" content="계명대학교 천체관측 동아리 AAA 의 온라인 천체사진전">
+<meta property="og:title" content="계명대학교 AAA 천체사진전">
+<meta property="og:description" content="계명대학교 천체관측 동아리 AAA 의 온라인 천체사진전">
+__OG_IMAGE__
+<meta name="theme-color" content="#07080c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="__FONTS__">
+<style>
+:root {
+  color-scheme: dark;
+  --sky: #07080c;
+  --sky-2: #0d0f16;
+  --wall: #15140f;
+  --line: rgba(236, 231, 220, 0.12);
+  --ink: #ece7dc;
+  --ink-dim: #a39c90;
+  --ink-faint: #6b665d;
+  --lamp: #f1c27d;
+  --red: #e2503a;
+  --serif: "Noto Serif KR", "Nanum Myeongjo", "Apple SD Gothic Neo", serif;
+  --sans: "IBM Plex Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --gutter: clamp(16px, 5vw, 72px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
+body {
+  margin: 0; background: var(--sky); color: var(--ink);
+  font: 400 16px/1.75 var(--sans); word-break: keep-all; overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+h1, h2, h3, p, dl, dd, ul, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+.in { max-width: 1180px; margin-inline: auto; padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.72rem; }
+
+/* 상단 */
+.top {
+  position: fixed; z-index: 10; inset: 0 0 auto 0;
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) var(--gutter) 24px;
+  background: linear-gradient(rgba(7, 8, 12, 0.85), rgba(7, 8, 12, 0));
+}
+.top a { text-decoration: none; color: var(--ink-dim); transition: color .2s; }
+.top a:hover { color: var(--ink); }
+.top .id { color: var(--ink); letter-spacing: 0.3em; font-weight: 500; }
+.top nav { display: flex; gap: clamp(14px, 3vw, 32px); }
+@media (max-width: 520px) { .top nav a.opt { display: none; } }
+
+/* 첫 화면 */
+.hero {
+  position: relative; min-height: 100svh; display: grid; place-items: center;
+  text-align: center; isolation: isolate; overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 115%, rgba(241, 194, 125, 0.16), transparent 60%),
+    radial-gradient(80% 60% at 80% 10%, rgba(80, 96, 160, 0.14), transparent 70%),
+    linear-gradient(var(--sky) 40%, var(--sky-2));
+}
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.hero::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 22vh; z-index: -1;
+  background: linear-gradient(rgba(7, 8, 12, 0), var(--sky));
+}
+.hero-in { position: relative; padding: 120px var(--gutter) 140px; }
+.hero-in::before { content: ""; position: absolute; inset: 15% 5%; z-index: -1; background: radial-gradient(closest-side, rgba(241, 194, 125, 0.10), transparent); filter: blur(20px); }
+.hero .eyebrow { color: var(--ink-dim); margin-bottom: clamp(20px, 4vh, 36px); }
+.hero .eyebrow i { font-style: normal; color: var(--red); }
+.mark {
+  font: 300 clamp(5.5rem, 22vw, 15rem)/0.9 var(--serif);
+  letter-spacing: 0.18em; margin-right: -0.18em;
+  background: linear-gradient(180deg, #fffaf0 10%, #e9d6b4 55%, rgba(241, 194, 125, 0.55));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lede { margin-top: clamp(18px, 3vh, 28px); font: 400 clamp(1.15rem, 2.6vw, 1.55rem)/1.5 var(--serif); letter-spacing: 0.06em; }
+.sub { margin-top: 12px; color: var(--ink-dim); font-size: clamp(0.92rem, 1.8vw, 1.02rem); }
+.coords { position: absolute; left: var(--gutter); bottom: 28px; color: var(--ink-faint); text-align: left; line-height: 1.9; }
+.scroll {
+  position: absolute; left: 50%; bottom: 26px; translate: -50% 0;
+  display: grid; justify-items: center; gap: 10px; color: var(--ink-dim); text-decoration: none;
+}
+.scroll::after { content: ""; width: 1px; height: 42px; background: linear-gradient(var(--ink-dim), transparent); animation: drip 2.4s ease-in-out infinite; transform-origin: top; }
+@keyframes drip { 0% { transform: scaleY(0); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+@media (max-width: 640px) { .coords { display: none; } }
+
+/* 이번 전시 */
+.now { position: relative; padding: clamp(72px, 12vh, 140px) 0 clamp(64px, 10vh, 120px); background: linear-gradient(var(--sky), var(--wall) 30%); }
+.label { display: flex; align-items: center; gap: 14px; color: var(--ink-dim); margin-bottom: clamp(28px, 5vh, 48px); }
+.label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 12px var(--red); animation: pulse 2.6s ease-in-out infinite; }
+.label.past::before { background: var(--ink-faint); box-shadow: none; animation: none; }
+.label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.feature { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
+@media (max-width: 860px) { .feature { grid-template-columns: 1fr; } }
+.frame {
+  position: relative; display: block; text-decoration: none;
+  padding: clamp(10px, 1.6vw, 18px); background: #0b0a09;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.frame::before {
+  content: ""; position: absolute; inset: -18% -12% auto; height: 70%; z-index: -1; pointer-events: none;
+  background: radial-gradient(50% 60% at 50% 0%, rgba(241, 194, 125, 0.22), transparent 70%);
+}
+.frame img { width: 100%; height: auto; aspect-ratio: var(--ar, 4 / 3); object-fit: cover; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1), filter .6s; filter: saturate(0.95); }
+.frame-clip { overflow: hidden; }
+.frame:hover img { transform: scale(1.035); filter: saturate(1.08); }
+.frame figcaption { margin-top: 12px; color: var(--ink-faint); display: flex; justify-content: space-between; gap: 12px; }
+.feature-text .edition { color: var(--lamp); margin-bottom: 16px; }
+.feature-text h2 { font: 400 clamp(2rem, 4.6vw, 3.4rem)/1.22 var(--serif); letter-spacing: -0.01em; }
+.feature-text h2 small { display: block; font-size: 0.42em; letter-spacing: 0.04em; color: var(--ink-dim); margin-bottom: 0.6em; }
+.feature-text .tagline { margin-top: 20px; color: var(--ink-dim); font-size: 1.02rem; max-width: 34em; }
+.facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.facts dt { color: var(--ink-faint); }
+.facts dd { font: 400 1.25rem/1.4 var(--serif); margin-top: 4px; }
+.enter {
+  display: inline-flex; align-items: center; gap: 14px; margin-top: 36px;
+  padding: 16px 26px 16px 30px; text-decoration: none; font-weight: 500;
+  background: var(--ink); color: #15140f; border-radius: 999px;
+  transition: background .25s, gap .25s, box-shadow .25s;
+}
+.enter span { transition: transform .25s; }
+.enter:hover { background: var(--lamp); box-shadow: 0 0 40px rgba(241, 194, 125, 0.35); }
+.enter:hover span { transform: translateX(4px); }
+
+.strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 16px); margin-top: clamp(48px, 8vh, 80px); }
+.strip a { display: block; overflow: hidden; background: #0b0a09; }
+.strip img { width: 100%; aspect-ratio: 1; object-fit: cover; opacity: 0.72; transition: opacity .4s, transform .8s cubic-bezier(.2, .7, .2, 1); }
+.strip a:hover img { opacity: 1; transform: scale(1.06); }
+@media (max-width: 640px) { .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* 지난 전시 */
+.archive { padding: clamp(56px, 10vh, 110px) 0 clamp(72px, 12vh, 140px); background: var(--wall); border-top: 1px solid var(--line); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: clamp(20px, 3vw, 36px); }
+.card { display: block; text-decoration: none; }
+.card .pic { overflow: hidden; background: #0b0a09; }
+.card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; filter: grayscale(0.35) brightness(0.85); transition: filter .5s, transform 1s cubic-bezier(.2, .7, .2, 1); }
+.card:hover img { filter: none; transform: scale(1.04); }
+.card .meta { display: flex; justify-content: space-between; margin-top: 16px; color: var(--ink-faint); }
+.card h3 { margin-top: 8px; font: 400 1.3rem/1.4 var(--serif); }
+.card p { margin-top: 6px; color: var(--ink-dim); font-size: 0.92rem; }
+.card .go { margin-top: 14px; display: inline-block; color: var(--ink-dim); border-bottom: 1px solid var(--line); padding-bottom: 2px; transition: color .2s, border-color .2s; }
+.card:hover .go { color: var(--lamp); border-color: var(--lamp); }
+.empty { color: var(--ink-faint); }
+
+footer { padding: 40px 0 calc(env(safe-area-inset-bottom, 0px) + 40px); background: var(--wall); border-top: 1px solid var(--line); color: var(--ink-faint); }
+footer .in { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+footer a { color: var(--ink-faint); text-decoration: none; }
+footer a:hover { color: var(--ink); }
+
+/* 나타나기 */
+.rise { opacity: 0; transform: translateY(24px); transition: opacity 1s ease, transform 1s cubic-bezier(.2, .7, .2, 1); }
+.rise.on { opacity: 1; transform: none; }
+.hero .rise { transition-duration: 1.6s; }
+.hero .rise:nth-child(2) { transition-delay: .15s; } .hero .rise:nth-child(3) { transition-delay: .35s; } .hero .rise:nth-child(4) { transition-delay: .5s; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .rise { opacity: 1; transform: none; transition: none; }
+  .scroll::after, .label::before { animation: none; }
+}
+</style>
+</head>
+<body>
+<header class="top mono">
+  <a class="id" href="./">AAA</a>
+  <nav aria-label="사이트">
+    <a href="#now">이번 전시</a>
+    __NAV_PAST__
+    <a class="opt" href="admin/">관리</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="hero-in">
+    <p class="eyebrow mono rise">Keimyung University <i>·</i> Astronomical Observation Club</p>
+    <h1 class="mark rise" aria-label="AAA">AAA</h1>
+    <p class="lede rise">계명대학교 천체관측 동아리</p>
+    <p class="sub rise">우리가 올려다본 밤하늘을 모아 전시합니다.</p>
+  </div>
+  <p class="coords mono" aria-hidden="true">35.85° N<br>128.49° E</p>
+  <a class="scroll mono" href="#now">이번 전시</a>
+</section>
+
+__MAIN__
+
+__PAST__
+</main>
+
+<footer>
+  <div class="in mono">
+    <span>© AAA · 계명대학교 천체관측 동아리</span>
+    <a href="admin/">관리 페이지</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 나타나기
+  const els = document.querySelectorAll(".rise");
+  if (reduce || !("IntersectionObserver" in window)) els.forEach((e) => e.classList.add("on"));
+  else {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((e) => io.observe(e));
+  }
+
+  // 별하늘: 천천히 도는 별, 가끔 반짝임, 드물게 유성
+  const c = document.getElementById("sky");
+  const g = c.getContext && c.getContext("2d");
+  if (!g) return;
+  let W = 0, H = 0, dpr = 1, stars = [], meteor = null, t0 = performance.now();
+  const size = () => {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = c.clientWidth; H = c.clientHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    const n = Math.round(Math.min(1400, (W * H) / 1100));
+    stars = Array.from({ length: n }, () => {
+      const m = Math.random() ** 3;
+      return {
+        r: Math.hypot(W, H * 1.05) * Math.sqrt(Math.random()),
+        a: Math.random() * Math.PI * 2,
+        s: 0.35 + m * 1.5,
+        b: 0.25 + m * 0.75,
+        tw: Math.random() * Math.PI * 2,
+        ts: 0.6 + Math.random() * 2,
+        hue: Math.random() < 0.12 ? "255,214,170" : Math.random() < 0.2 ? "190,210,255" : "255,255,255",
+      };
+    });
+  };
+  const draw = (now) => {
+    const t = (now - t0) / 1000;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const cx = W * 0.5, cy = H * 1.05, rot = reduce ? 0 : t * 0.006;
+    for (const s of stars) {
+      const a = s.a + rot;
+      const x = cx + Math.cos(a) * s.r, y = cy + Math.sin(a) * s.r;
+      if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
+      const tw = reduce ? 1 : 0.65 + 0.35 * Math.sin(t * s.ts + s.tw);
+      g.globalAlpha = s.b * tw;
+      g.fillStyle = `rgb(${s.hue})`;
+      g.beginPath(); g.arc(x, y, s.s, 0, Math.PI * 2); g.fill();
+    }
+    if (!reduce) {
+      if (!meteor && Math.random() < 0.004) meteor = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.4, l: 0 };
+      if (meteor) {
+        meteor.l += 0.025;
+        const p = meteor.l, len = 160, dx = -Math.cos(0.5), dy = Math.sin(0.5);
+        const hx = meteor.x + dx * p * 520, hy = meteor.y + dy * p * 520;
+        const grad = g.createLinearGradient(hx, hy, hx - dx * len, hy - dy * len);
+        grad.addColorStop(0, "rgba(255,245,225,0.9)"); grad.addColorStop(1, "rgba(255,245,225,0)");
+        g.globalAlpha = Math.sin(Math.min(p, 1) * Math.PI);
+        g.strokeStyle = grad; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - dx * len, hy - dy * len); g.stroke();
+        if (p >= 1) meteor = null;
+      }
+    }
+    g.globalAlpha = 1;
+    if (!reduce) requestAnimationFrame(draw);
+  };
+  size();
+  addEventListener("resize", () => { size(); if (reduce) draw(performance.now()); });
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
